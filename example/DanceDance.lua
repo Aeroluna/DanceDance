@@ -4,25 +4,29 @@
 ---@field outro string? Optional outro animation to play
 ---@field variants Dance_Metadata[]? Optional variants to play
 
+local oneshot = "ONE_SHOT"
+local toggle = "TOGGLE"
+
 --- @type { [string]: Dance_Metadata }
 local dance_metadata = {
-  ["Smug"]      = { anim = "dance_smug", speed = 2 },
-  ["Duck"]      = { anim = "dance_duck", speed = 1.33333 },
-  ["Rat"]       = { anim = "dance_rat", speed = 1.88333 },
-  ["Caramella"] = { anim = "dance_caramella", speed = 2.75 },
-  ["Competent"] = { anim = "dance_competent", speed = 1.10416 },
-  ["Circus"]    = { anim = "dance_circus", speed = 2.7 },
-  ["Insanity"]  = { anim = "dance_insanity", speed = 2.58333 },
-  ["Bang Bang"] = { anim = "dance_bangbang", speed = 2.21667 },
-  ["TV Time"]   = {
-    anim = "dance_tv1",
-    speed = 2.46666,
-    variants = {
-      { anim = "dance_tv2", speed = 2.46666 }
-    }
-  },
-  ["Lagtrain"]  = { anim = "dance_lagtrain", outro = "dance_lagtrain_outro", speed = 2.45 },
-  ["Dare"]      = { anim = "dance_dare", speed = 2.03333 },
+    ["Smug"]      = { anim = "dance_smug", action = toggle, speed = 2 },
+    ["Duck"]      = { anim = "dance_duck", action = toggle, speed = 1.33333 },
+    ["Rat"]       = { anim = "dance_rat", action = toggle, speed = 1.88333 },
+    ["Caramella"] = { anim = "dance_caramella", action = toggle, speed = 2.75 },
+    ["Competent"] = { anim = "dance_competent", action = toggle, speed = 1.10416 },
+    ["Circus"]    = { anim = "dance_circus", action = toggle, speed = 2.7 },
+    ["Insanity"]  = { anim = "dance_insanity", action = toggle, speed = 2.58333 },
+    ["Bang Bang"] = { anim = "dance_bangbang", action = toggle, speed = 2.21667 },
+    ["TV Time"]   = {
+        anim = "dance_tv1",
+        action = toggle,
+        speed = 2.46666,
+        variants = {
+            { anim = "dance_tv2", speed = 2.46666 },
+        },
+    },
+    ["Lagtrain"]  = { anim = "dance_lagtrain", outro = "dance_lagtrain_outro", action = toggle, speed = 2.45 },
+    ["Dare"]      = { anim = "dance_dare", action = toggle, speed = 2.03333 },
 }
 
 -- is there a better way to do this?
@@ -43,12 +47,12 @@ end
 local dances = {}
 
 for name, metadata in pairs(dance_metadata) do
-    table.insert(dances,  {
+    table.insert(dances, {
         name = name,
         animation = indexed_animations[metadata.anim],
         speed = metadata.speed,
         outro = metadata.outro and indexed_animations[metadata.anim] or nil,
-        variants = metadata.variants
+        variants = metadata.variants,
     })
 end
 
@@ -87,29 +91,29 @@ local function back()
     action_wheel.rightClick = old_wheel.right
 end
 
-page:newAction():title("§lBack§r"):item("arrow"):color(0.8,0.8,0.8):onLeftClick(back)
+page:newAction():title("§lBack§r"):item("arrow"):color(0.8, 0.8, 0.8):onLeftClick(back)
 
 local n_actions = 1
 for i, dance in ipairs(dances) do
     n_actions = n_actions + 1
 
     local action = page:newAction():title(dance.name):item("armor_stand")
-    action:color(0.2,0.2,0.2)
+    action:color(0.2, 0.2, 0.2)
     --if action_type == "action" then
     --    action:onLeftClick(function() pings.animation(data.mdl, data.name) end)
     --elseif action_type == "toggle" then
-        action:onToggle(function(state) pings.animation(i, state) end)
+    action:onToggle(function(state) pings.animation(i, state) end)
     --end
 end
 
 while n_actions % 8 ~= 0 do
     n_actions = n_actions + 1
-    page:newAction():hoverColor(0,0,0)
+    page:newAction():hoverColor(0, 0, 0)
 end
 
 action_wheel:setPage(page)
 
-return action_wheel:newAction():title("Animations"):item("armor_stand"):onLeftClick(function ()
+return action_wheel:newAction():title("Animations"):item("armor_stand"):onLeftClick(function()
     old_wheel.page = action_wheel:getCurrentPage()
     old_wheel.right = action_wheel.rightClick
     action_wheel.rightClick = back
