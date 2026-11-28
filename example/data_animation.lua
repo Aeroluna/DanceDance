@@ -22,21 +22,21 @@
 ---@param list Keyframe[]
 ---@return integer prev_index, integer next_index
 local function binarySearch(time, list)
-  local l = 0;
+  local l = 1;
   local r = #list;
 
-  while l < r - 1 do
+  while l <= r do
     local m = math.floor((l + r) / 2);
-    local point_time = list[m + 1].time;
+    local point_time = list[m].time;
 
     if point_time < time then
-      l = m;
+      l = m + 1;
     else
-      r = m;
+      r = m - 1;
     end
   end
 
-  return l + 1, r + 1
+  return r, l
 end
 
 -- copied from figura
@@ -52,7 +52,7 @@ local function catmullRom(points, a, b, delta)
   local p3 = b + 1 > #points and p2 or points[b + 1].data;
 
   return 0.5 *
-  (2 * p1 + (-p0 + p2) * delta + (2 * p0 - 5 * p1 + 4 * p2 - p3) * delta * delta + (-p0 + 3 * p1 - 3 * p2 + p3) * delta * delta * delta);
+      (2 * p1 + (-p0 + p2) * delta + (2 * p0 - 5 * p1 + 4 * p2 - p3) * delta * delta + (-p0 + 3 * p1 - 3 * p2 + p3) * delta * delta * delta);
 end
 
 -- copied from figura
@@ -118,22 +118,32 @@ function Animator(keyframes)
   local animator = {
     keyframes = keyframes,
     interpolate = function(self, time)
-      local l, r = binarySearch(time, self.keyframes)
+      local low, high = binarySearch(time, self.keyframes)
 
-      local prev_keyframe = self.keyframes[l]
-      local next_keyframe = self.keyframes[r]
+      local prev_keyframe = self.keyframes[low]
+      local next_keyframe = self.keyframes[high]
 
+      if not prev_keyframe then
+        return next_keyframe.data
+      end
+      if not next_keyframe then
+        return prev_keyframe.data
+      end
+
+      --print("low: "..low.." | high: "..high)
       local normal_time = (time - prev_keyframe.time) /
           (next_keyframe.time - prev_keyframe.time)
 
       local current_interpolation = prev_keyframe.interpolation;
       local next_interpolation = next_keyframe.interpolation;
-      if current_interpolation == "linear" and
+      if current_interpolation == "step" then
+        return normal_time < 1 and prev_keyframe.data or next_keyframe.data
+      elseif current_interpolation == "linear" and
           (next_interpolation == "linear" or next_interpolation == "step") then
         return math.lerp(prev_keyframe.data, next_keyframe.data, normal_time) --[[@as Vector3]]
       elseif current_interpolation == "catmullrom" or
           next_interpolation == "catmullrom" then
-        return catmullRom(self.keyframes, l, r, normal_time)
+        return catmullRom(self.keyframes, low, high, normal_time)
       elseif current_interpolation == "bezier" or
           next_interpolation == "bezier" then
         local p1Time = prev_keyframe.bezier_right_time or vec(0, 0, 0)
@@ -185,10 +195,16 @@ function DataAnimation(loop, length, keyframes)
 
       for key, part in pairs(parts) do
         local channels = self.animators[key]
-        local pos_animator = channels.position
-        local rot_animator = channels.rotation
-        part:setPos(pos_animator:interpolate(mod_time))
-        part:setRot(rot_animator:interpolate(mod_time))
+        if channels then
+          local pos_animator = channels.position
+          local rot_animator = channels.rotation
+          if pos_animator then
+            part:setPos(pos_animator:interpolate(mod_time))
+          end
+          if rot_animator then
+            part:setRot(rot_animator:interpolate(mod_time))
+          end
+        end
       end
     end,
   }
@@ -209,7 +225,8 @@ function DataAnimation(loop, length, keyframes)
           data = vec(data.x, data.y, data.z),
         }
 
-        local bezier_vecs = {"bezier_left_time", "bezier_left_value", "bezier_right_time", "bezier_right_value"}
+        local bezier_vecs = { "bezier_left_time", "bezier_left_value", "bezier_right_time",
+          "bezier_right_value" }
         for _, bez_name in pairs(bezier_vecs) do
           if value[bez_name] then
             keyframe[bez_name] = vec(value[bez_name][1], value[bez_name][2], value[bez_name][3])

@@ -4,24 +4,6 @@ require("./data_animation")
 
 local decode_key = keybinds:newKeybind("Decode", "key.keyboard.keypad.2")
 
-local function binarySearch(time, list)
-  local l = 0;
-  local r = #list;
-
-  while l < r - 1 do
-    local m = math.floor((l + r) / 2);
-    local point_time = list[m + 1].time;
-
-    if point_time < time then
-      l = m;
-    else
-      r = m;
-    end
-  end
-
-  return l + 1, r + 1
-end
-
 decode_key:setOnPress(function()
   local dir = "dancedance"
 
@@ -53,6 +35,7 @@ decode_key:setOnPress(function()
   end
 
   local expected_parts = {
+    ["root"] = models.model.root,
     ["Head"] = models.model.root.Head,
     ["Body"] = models.model.root.Body,
     ["LeftArm"] = models.model.root.LeftArm,
@@ -60,7 +43,7 @@ decode_key:setOnPress(function()
     ["LeftLeg"] = models.model.root.LeftLeg,
     ["RightLeg"] = models.model.root.RightLeg,
   }
-  local main_dance = dances.dance_smug
+  local main_dance = dances.dance_tv2
 
   if main_dance.override then
     for _, part in pairs(expected_parts) do
@@ -76,7 +59,7 @@ decode_key:setOnPress(function()
   end)
   events.RENDER:register(function(delta, context)
     local time = (tick+delta) / 20
-    time = time * 2
+    time = time * 2.46
     animation:animate(time, expected_parts)
   end)
 end)

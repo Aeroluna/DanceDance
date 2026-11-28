@@ -4,6 +4,7 @@ local encode_key = keybinds:newKeybind("Encode", "key.keyboard.keypad.1")
 
 encode_key:setOnPress(function()
   local expected_parts = {
+    ["root"] = true,
     ["Head"] = true,
     ["Body"] = true,
     ["LeftArm"] = true,
