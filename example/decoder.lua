@@ -1,5 +1,7 @@
 if not host:isHost() then return end
 
+require("./data_animation")
+
 local decode_key = keybinds:newKeybind("Decode", "key.keyboard.keypad.2")
 
 local function binarySearch(time, list)
@@ -58,8 +60,7 @@ decode_key:setOnPress(function()
     ["LeftLeg"] = models.model.root.LeftLeg,
     ["RightLeg"] = models.model.root.RightLeg,
   }
-  local tick = 0
-  local main_dance = dances.dance_dare
+  local main_dance = dances.dance_smug
 
   if main_dance.override then
     for _, part in pairs(expected_parts) do
@@ -67,28 +68,15 @@ decode_key:setOnPress(function()
     end
   end
 
+  local animation = DataAnimation(true, main_dance.length, main_dance.keyframes)
+
+  local tick = 0
   events.TICK:register(function()
-    for part_name, part in pairs(expected_parts) do
-      local second = (tick / 20) % main_dance.length
-
-      local rot_keyframes = main_dance.keyframes[part_name].rotation
-      local rot_l, rot_r = binarySearch(second, rot_keyframes)
-      local rot_current_data = rot_keyframes[rot_l].data
-      local rot_next_data = rot_keyframes[rot_r].data
-      local rot_current_vec = vec(rot_current_data.x, rot_current_data.y, rot_current_data.z)
-      local rot_next_vec = vec(rot_next_data.x, rot_next_data.y, rot_next_data.z)
-      local rot_normal_time = (second - rot_keyframes[rot_l].time) / (rot_keyframes[rot_r].time - rot_keyframes[rot_l].time)
-      part:setRot(math.lerp(rot_current_vec, rot_next_vec, rot_normal_time))
-
-      local pos_keyframes = main_dance.keyframes[part_name].position
-      local pos_l, pos_r = binarySearch(second, pos_keyframes)
-      local pos_current_data = pos_keyframes[pos_l].data
-      local pos_next_data = pos_keyframes[pos_r].data
-      local pos_current_vec = vec(pos_current_data.x, pos_current_data.y, pos_current_data.z)
-      local pos_next_vec = vec(pos_next_data.x, pos_next_data.y, pos_next_data.z)
-      local pos_normal_time = (second - pos_keyframes[pos_l].time) / (pos_keyframes[pos_r].time - pos_keyframes[pos_l].time)
-      part:setPos(math.lerp(pos_current_vec, pos_next_vec, pos_normal_time))
-    end
     tick = tick + 1
+  end)
+  events.RENDER:register(function(delta, context)
+    local time = (tick+delta) / 20
+    time = time * 2
+    animation:animate(time, expected_parts)
   end)
 end)
