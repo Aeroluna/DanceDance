@@ -1,4 +1,4 @@
-require("./data_animation")
+local config = require("./config")
 
 ---@class AnimatorApi
 local api = {}
@@ -11,15 +11,12 @@ local playing_animation
 ---@type function
 local playing_callback
 
----@type {[string]: ModelPart}
-local internal_parts = {}
-
 local tick = 0
 
 ---@param delta number
 local function animate(delta)
   local time = (tick + delta) / 20
-  if not playing_animation:animate(time, internal_parts) then
+  if not playing_animation:animate(time, config.parts) then
     api:stop()
   end
 end
@@ -40,11 +37,11 @@ function api:play(animation, callback)
     events.TICK:register(tickIncrement)
     events.RENDER:register(render)
   else
-    playing_animation:overrideParts(false, internal_parts)
+    playing_animation:overrideParts(false, config.parts)
     playing_callback()
   end
 
-  animation:overrideParts(true, internal_parts)
+  animation:overrideParts(true, config.parts)
   playing_animation = animation
   playing_callback = callback
   tick = 0
@@ -56,7 +53,7 @@ function api:stop()
     events.TICK:remove(tickIncrement)
     events.RENDER:remove(render)
 
-    playing_animation:overrideParts(false, internal_parts)
+    playing_animation:overrideParts(false, config.parts)
     playing_callback()
     playing_animation = nil
     playing_callback = nil
@@ -66,11 +63,6 @@ end
 ---@return DataAnimation
 function api:getPlayingAnim()
   return playing_animation
-end
-
----@param parts {[string]: ModelPart}
-function api:setParts(parts)
-  internal_parts = parts
 end
 
 return api

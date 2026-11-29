@@ -1,4 +1,5 @@
 local zlib = require "./zlib"
+local config = require("./config")
 
 ---@param string string
 ---@return string
@@ -208,9 +209,8 @@ end
 
 ---@param self DataAnimation
 ---@param time number
----@param parts ModelPart[]
 ---@return boolean success
-local animate = function(self, time, parts)
+local animate = function(self, time)
   time = time * self.speed
   if (not self.loop) and time > self.length then
     return false
@@ -218,7 +218,7 @@ local animate = function(self, time, parts)
     time = time % self.length
   end
 
-  for key, part in pairs(parts) do
+  for key, part in pairs(config.parts) do
     local channels = self.animators[key]
     if channels then
       local pos_animator = channels.position
@@ -237,12 +237,11 @@ end
 
 ---@param self DataAnimation
 ---@param state boolean
----@param parts ModelPart[]
-local overrideParts = function(self, state, parts)
+local overrideParts = function(self, state)
   if not self.override then return end
   local original_parent_types = self.original_parent_types
   for part_name, _ in pairs(self.animators) do
-    local model_part = parts[part_name]
+    local model_part = config.parts[part_name]
     if model_part then
       if not original_parent_types[part_name] then
         original_parent_types[part_name] = model_part:getParentType()

@@ -1,5 +1,7 @@
 if not host:isHost() then return end
 
+local config = require("./config")
+
 ---@class DanceData
 ---@field name string
 ---@field animations string[]
@@ -7,11 +9,11 @@ if not host:isHost() then return end
 ---@class DecoderApi
 local api = {}
 
----@param dir string
 ---@return {[string]: DanceData}
-function api:readData(dir)
+function api:readData()
   local dances = {}
 
+  local dir = config.directory
   for _, file_name in ipairs(file:list(dir)) do
     local name, ext = file_name:match("^([^.]+)%.?(.*)")
     if ext == "json" and not file:isDirectory(dir .. file_name) then
