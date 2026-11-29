@@ -1,14 +1,16 @@
 if not host:isHost() then return {} end
 
 local animator = require("./animator")
-local decoder = require("./decoder")
+local networking = require("./networking")
+
+local last_action
 
 ---@class UI
 local api = {}
 
 function api:createAction()
   ---@type {[string]: DanceData}
-  local dances = decoder:readData()
+  local dances = networking:readLocalData()
 
   local page = action_wheel:newPage()
 
@@ -21,11 +23,8 @@ function api:createAction()
 
   page:newAction():title("Back"):item("arrow"):onLeftClick(back)
 
-  ---@type {[string]: DataAnimation}
-  local dance_animations = {}
-
   local n_actions = 1
-  for index, dance in pairs(dances) do
+  for name, dance in pairs(dances) do
     n_actions = n_actions + 1
 
     local action = page:newAction():title(dance.name):item("armor_stand")
@@ -35,17 +34,12 @@ function api:createAction()
     end
 
     action:onLeftClick(function()
-      local anim = dance_animations[index]
-      if not anim then
-        anim = DataAnimation(dance.animations[1])
-        dance_animations[index] = anim
-      end
-
-      if animator:getPlayingAnim() ~= anim then
-        animator:play(dance_animations[index], callback)
-        action:setToggled(true)
+      if animator:getPlaying() and last_action == action  then
+        networking:stopAnim()
       else
-        animator:stop()
+        networking:playAnim(name, 1, callback)
+        action:setToggled(true)
+        last_action = action
       end
     end)
   end

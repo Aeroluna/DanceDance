@@ -6,6 +6,7 @@ Clients definitely should not have this and unless you are making animations, yo
 if not host:isHost() then return end
 
 local zlib = require("../libs/zlib")
+local config = require("./config")
 
 ---@class Manifest
 ---@field name string
@@ -64,7 +65,7 @@ end
 ---@param path string
 ---@return BBModelAnimation[]
 local function getModel(path)
-  local read_buffer = data:createBuffer(1024000)
+  local read_buffer = data:createBuffer()
   local read_success, read_stream = pcall(file.openReadStream, file, path)
   if not read_success then
     print("Failed to open read stream:", read_stream)
@@ -95,9 +96,9 @@ end
 ---@class EncoderApi
 local api = {}
 
----@param encode_dir string
----@param target_dir string
-function api:encode(encode_dir, target_dir)
+function api:encode()
+  local target_dir = config.directory
+  local encode_dir = target_dir .. "/encode"
   if not file:exists(encode_dir) then
     file:mkdirs(encode_dir)
   end
@@ -172,7 +173,7 @@ function api:encode(encode_dir, target_dir)
           end
         end
 
-        local write_buffer = data:createBuffer(1024000)
+        local write_buffer = data:createBuffer()
         local output_file = string.lower(manifest.name):gsub("[%p%c%s]", "") .. ".json"
         local encoded_file = target_dir .. "\\" .. output_file
         local write_success, write_stream = pcall(file.openWriteStream, file, encoded_file)
