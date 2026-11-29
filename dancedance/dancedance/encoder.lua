@@ -5,7 +5,7 @@ Clients definitely should not have this and unless you are making animations, yo
 
 if not host:isHost() then return end
 
-local zlib = require("./zlib")
+local zlib = require("../libs/zlib")
 
 ---@class Manifest
 ---@field name string

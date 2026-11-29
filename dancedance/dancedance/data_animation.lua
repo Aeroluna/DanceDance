@@ -1,4 +1,4 @@
-local zlib = require "./zlib"
+local zlib = require("../libs/zlib")
 local config = require("./config")
 
 ---@param string string
