@@ -1,8 +1,11 @@
+--[[
+This file is for encoding .bbmodel files into compressed .json files
+Clients definitely should not have this and unless you are making animations, you shouldnt have it either
+--]]
+
 if not host:isHost() then return end
 
-local zlib = require "./zlib"
-
-local encode_key = keybinds:newKeybind("Encode", "key.keyboard.keypad.1")
+local zlib = require("./zlib")
 
 ---@class Manifest
 ---@field name string
@@ -10,6 +13,7 @@ local encode_key = keybinds:newKeybind("Encode", "key.keyboard.keypad.1")
 
 ---@class ManifestAnimation
 ---@field path string
+---@field speed number
 
 ---@param path string
 ---@return Manifest[]
@@ -88,20 +92,12 @@ local function toBase64(string)
   return out
 end
 
-encode_key:setOnPress(function()
-  local expected_parts = {
-    ["root"] = true,
-    ["Head"] = true,
-    ["Body"] = true,
-    ["LeftArm"] = true,
-    ["RightArm"] = true,
-    ["LeftLeg"] = true,
-    ["RightLeg"] = true,
-  }
+---@class EncoderApi
+local api = {}
 
-  local dir = "dancedance"
-  local encode_dir = dir .. "/encode"
-
+---@param encode_dir string
+---@param target_dir string
+function api:encode(encode_dir, target_dir)
   if not file:exists(encode_dir) then
     file:mkdirs(encode_dir)
   end
@@ -114,6 +110,7 @@ encode_key:setOnPress(function()
       local json = getModel(encode_dir .. "\\" .. name .. ".bbmodel")
 
       --index by name to prevent multiple enumeration
+      ---@type {[string]: BBModelAnimation}
       local animations = {}
       for _, anim in pairs(json) do
         animations[anim.name] = anim
@@ -125,8 +122,10 @@ encode_key:setOnPress(function()
           local animation = animations[manifest_animation.path]
           if animation then
             local animators = {}
+            local parts = {}
             for _, animator in pairs(animation.animators) do
-              if expected_parts[animator.name] and animator.keyframes then
+              if animator.keyframes then
+                table.insert(parts, animator.name)
                 local channels = {}
                 for _, keyframe in pairs(animator.keyframes) do
                   local keyframes = channels[keyframe.channel]
@@ -161,9 +160,11 @@ encode_key:setOnPress(function()
             end
 
             local result = toJson({
-              loop = animation.loop == "loop",
+              loop = animation.loop,
               override = animation.override,
               length = animation.length,
+              speed = manifest_animation.speed,
+              parts = parts,
               keyframes = animators,
             })
             result = zlib.Deflate.Compress(result)
@@ -172,8 +173,8 @@ encode_key:setOnPress(function()
         end
 
         local write_buffer = data:createBuffer(1024000)
-        local encoded_file = dir ..
-        "\\" .. string.lower(manifest.name):gsub("[%p%c%s]", "") .. ".json"
+        local output_file = string.lower(manifest.name):gsub("[%p%c%s]", "") .. ".json"
+        local encoded_file = target_dir .. "\\" .. output_file
         local write_success, write_stream = pcall(file.openWriteStream, file, encoded_file)
         if not write_success then
           print("Failed to open write stream:", write_stream)
@@ -182,13 +183,16 @@ encode_key:setOnPress(function()
 
         write_buffer:writeString(toJson({
           name = manifest.name,
-          animations = encoded_animations
+          animations = encoded_animations,
         }))
         write_buffer:setPosition(0)
         write_buffer:writeToStream(write_stream)
         write_buffer:close()
         write_stream:close()
+        print("Output to "..output_file)
       end
     end
   end
-end)
+end
+
+return api

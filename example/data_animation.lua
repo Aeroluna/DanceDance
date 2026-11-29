@@ -1,8 +1,26 @@
+local zlib = require "./zlib"
+
+---@param string string
+---@return string
+local function parseBase64(string)
+  local buffer = data:createBuffer(#string)
+  local ok, result = pcall(buffer.writeBase64, buffer, string)
+  if not ok then return "" end
+  buffer:setPosition(0)
+  local out = buffer:readByteArray(buffer:available())
+  buffer:close()
+  return out
+end
+
 ---@class DataAnimation
 ---@field loop boolean
+---@field override boolean
 ---@field length number
+---@field speed number
+---@field original_parent_types {[string]: string}
 ---@field animators {[string]: {[string]: Animator}}
 ---@field animate fun(self: self, time: number, parts: {[string]: ModelPart})
+---@field overrideParts fun(self: self, state: boolean, parts: {[string]: ModelPart})
 
 ---@class Keyframe
 ---@field time number
@@ -166,6 +184,14 @@ function Animator(keyframes)
   return animator
 end
 
+---@class SerializedAnimation
+---@field loop string
+---@field override boolean
+---@field length number,
+---@field speed number,
+---@field parts string[],
+---@field keyframes {[string]: {[string]: SerializedKeyframe[]}},
+
 ---@class SerializedKeyframe
 ---@field time number
 ---@field interpolation string
@@ -180,38 +206,82 @@ end
 ---@field y number
 ---@field z number
 
----@param loop boolean
----@param length number
----@param keyframes {[string]: {[string]: SerializedKeyframe[]}}
+---@param self DataAnimation
+---@param time number
+---@param parts ModelPart[]
+---@return boolean success
+local animate = function(self, time, parts)
+  time = time * self.speed
+  if (not self.loop) and time > self.length then
+    return false
+  else
+    time = time % self.length
+  end
+
+  for key, part in pairs(parts) do
+    local channels = self.animators[key]
+    if channels then
+      local pos_animator = channels.position
+      local rot_animator = channels.rotation
+      if pos_animator then
+        part:setPos(pos_animator:interpolate(time))
+      end
+      if rot_animator then
+        part:setRot(rot_animator:interpolate(time))
+      end
+    end
+  end
+
+  return true
+end
+
+---@param self DataAnimation
+---@param state boolean
+---@param parts ModelPart[]
+local overrideParts = function(self, state, parts)
+  if not self.override then return end
+  local original_parent_types = self.original_parent_types
+  for part_name, _ in pairs(self.animators) do
+    local model_part = parts[part_name]
+    if model_part then
+      if not original_parent_types[part_name] then
+        original_parent_types[part_name] = model_part:getParentType()
+      end
+
+      if state then
+        model_part:setParentType("None");
+      else
+        model_part:setRot(nil)
+        model_part:setPos(nil)
+        model_part:setParentType(original_parent_types[part_name]);
+      end
+    end
+  end
+end
+
+---@param raw string Base64 encoded Deflate compressed JSON
 ---@return DataAnimation
-function DataAnimation(loop, length, keyframes)
+function DataAnimation(raw)
+  local result = parseBase64(raw)
+  result = zlib.Deflate.Decompress(result)
+  ---@type SerializedAnimation
+  local serialized_animation = parseJson(result)
+
+  print(serialized_animation.loop)
   ---@type DataAnimation
   local data_animation = {
-    loop = loop,
-    length = length,
+    loop = serialized_animation.loop == "loop",
+    override = serialized_animation.override,
+    length = serialized_animation.length,
+    speed = serialized_animation.speed,
+    original_parent_types = {},
     animators = {},
-    animate = function(self, time, parts)
-      local mod_time = time % self.length
-
-      for key, part in pairs(parts) do
-        local channels = self.animators[key]
-        if channels then
-          local pos_animator = channels.position
-          local rot_animator = channels.rotation
-          if pos_animator then
-            part:setPos(pos_animator:interpolate(mod_time))
-          end
-          if rot_animator then
-            part:setRot(rot_animator:interpolate(mod_time))
-          end
-        end
-      end
-    end,
+    animate = animate,
+    overrideParts = overrideParts
   }
 
   ---keyframe deserialization
-  local parts_to_channels = data_animation.animators
-  for part_name, channels in pairs(keyframes) do
+  for part_name, channels in pairs(serialized_animation.keyframes) do
     ---@type {[string]: Animator}
     local channel_to_animator = {}
     for channel_name, keyframe_data in pairs(channels) do
@@ -239,7 +309,7 @@ function DataAnimation(loop, length, keyframes)
       channel_to_animator[channel_name] = Animator(deserialized_keyframes)
     end
 
-    parts_to_channels[part_name] = channel_to_animator
+    data_animation.animators[part_name] = channel_to_animator
   end
 
   return data_animation
