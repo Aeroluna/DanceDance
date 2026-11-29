@@ -1,6 +1,20 @@
 if not host:isHost() then return end
 
+local zlib = require "./zlib"
+
 require("./data_animation")
+
+---@param string string
+---@return string
+local function parseBase64(string)
+	local buffer = data:createBuffer(#string)
+	local ok, result = pcall(buffer.writeBase64, buffer, string)
+	if not ok then return "" end
+	buffer:setPosition(0)
+	local out = buffer:readByteArray(buffer:available())
+	buffer:close()
+	return out
+end
 
 local decode_key = keybinds:newKeybind("Decode", "key.keyboard.keypad.2")
 
@@ -30,7 +44,19 @@ decode_key:setOnPress(function()
       read_buffer:close()
       read_stream:close()
 
-      dances[name] = parseJson(input)
+      local json = parseJson(input)
+
+      local animations = {}
+      for _, value in pairs(json.animations) do
+        local result = parseBase64(value)
+        result = zlib.Deflate.Decompress(result)
+        table.insert(animations, parseJson(result))
+      end
+
+      dances[name] = {
+        name = json.name,
+        animations = animations
+      }
     end
   end
 
@@ -43,7 +69,7 @@ decode_key:setOnPress(function()
     ["LeftLeg"] = models.model.root.LeftLeg,
     ["RightLeg"] = models.model.root.RightLeg,
   }
-  local main_dance = dances.dance_tv2
+  local main_dance = dances.smug.animations[1]
 
   if main_dance.override then
     for _, part in pairs(expected_parts) do

@@ -91,14 +91,13 @@ local function back()
     action_wheel.rightClick = old_wheel.right
 end
 
-page:newAction():title("§lBack§r"):item("arrow"):color(0.8, 0.8, 0.8):onLeftClick(back)
+page:newAction():title("§lBack§r"):item("arrow"):onLeftClick(back)
 
 local n_actions = 1
 for i, dance in ipairs(dances) do
     n_actions = n_actions + 1
 
     local action = page:newAction():title(dance.name):item("armor_stand")
-    action:color(0.2, 0.2, 0.2)
     --if action_type == "action" then
     --    action:onLeftClick(function() pings.animation(data.mdl, data.name) end)
     --elseif action_type == "toggle" then
