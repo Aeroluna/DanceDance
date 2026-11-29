@@ -267,7 +267,6 @@ function DataAnimation(raw)
   ---@type SerializedAnimation
   local serialized_animation = parseJson(result)
 
-  print(serialized_animation.loop)
   ---@type DataAnimation
   local data_animation = {
     loop = serialized_animation.loop == "loop",

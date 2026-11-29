@@ -8,6 +8,9 @@ local playing = false
 ---@type DataAnimation
 local playing_animation
 
+---@type function
+local playing_callback
+
 ---@type {[string]: ModelPart}
 local internal_parts = {}
 
@@ -31,19 +34,19 @@ local function render(delta)
 end
 
 ---@param animation DataAnimation
-function api:play(animation)
+function api:play(animation, callback)
   if not playing then
     playing = true
     events.TICK:register(tickIncrement)
     events.RENDER:register(render)
-  end
-
-  if playing_animation then
+  else
     playing_animation:overrideParts(false, internal_parts)
+    playing_callback()
   end
 
   animation:overrideParts(true, internal_parts)
   playing_animation = animation
+  playing_callback = callback
   tick = 0
 end
 
@@ -54,8 +57,15 @@ function api:stop()
     events.RENDER:remove(render)
 
     playing_animation:overrideParts(false, internal_parts)
+    playing_callback()
     playing_animation = nil
+    playing_callback = nil
   end
+end
+
+---@return DataAnimation
+function api:getPlayingAnim()
+  return playing_animation
 end
 
 ---@param parts {[string]: ModelPart}

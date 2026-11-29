@@ -49,17 +49,25 @@ for index, dance in pairs(dances) do
   n_actions = n_actions + 1
 
   local action = page:newAction():title(dance.name):item("armor_stand")
-  --if action_type == "action" then
+
+  local callback = function()
+    action:setToggled(false)
+  end
+
   action:onLeftClick(function()
-    if not dance_animations[index] then
-      dance_animations[index] = DataAnimation(dance.animations[1])
+    local anim = dance_animations[index]
+    if not anim then
+      anim = DataAnimation(dance.animations[1])
+      dance_animations[index] = anim
     end
 
-    animator:play(dance_animations[index])
+    if animator:getPlayingAnim() ~= anim then
+      animator:play(dance_animations[index], callback)
+      action:setToggled(true)
+    else
+      animator:stop()
+    end
   end)
-  --elseif action_type == "toggle" then
-  --action:onToggle(function(state) print(index) end)
-  --end
 end
 
 while n_actions % 8 ~= 0 do
