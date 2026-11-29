@@ -35,9 +35,9 @@ pingpp.register("dancedance_start", function(byteArray)
   local name = data.name
   local index = data.index
   local start_time = data.start_time
-  animator:start(name, index, start_time)
+  animator:start(start_time)
   if dance_animations[name] and dance_animations[name][index] then
-    animator:play(name, index, dance_animations[name][index])
+    animator:play(dance_animations[name][index])
   end
 end, false, false)
 
@@ -53,12 +53,20 @@ pingpp.register("dancedance_data", function(byteArray)
   local name = data.name
   local index = data.index
   local animation = setAnimation(name, index, data.data)
-  animator:play(name, index, animation)
+  animator:play(animation)
 end, true, true)
 
 pingpp.register("dancedance_stop", function(_)
   if host:isHost() then return end -- host does not use pings
   animator:stop()
+end, false, false)
+
+pingpp.register("dancedance_join", function(byteArray)
+  if host:isHost() then return end -- host does not use pings
+  local uuid = string.char(table.unpack(byteArray))
+  local vars = world.avatarVars()[uuid]
+  animator:start(vars["dancedance_start_time"])
+  animator:play(vars["dancedance_playing_animation"])
 end, false, false)
 
 ---@class NetworkingApi
@@ -117,18 +125,17 @@ end
 ---@param index integer
 ---@param callback function host-only callback when animation finishes
 function api:playAnim(name, index, callback)
-  local dance = api:readData()[name].animations[index]
-  animator:setCallback(callback)
+  local dance = api:readLocalData()[name].animations[index]
   local animation = setAnimation(name, index, dance)
 
   local start_time = world.getTime()
   local start = toJson({
     name = name,
     index = index,
-    start_time = start_time
+    start_time = start_time,
   })
   pingpp.send("dancedance_start", { string.byte(start, 1, -1) }, 1, 7)
-  animator:start(name, index, start_time)
+  animator:start(start_time)
 
   local data = toJson({
     name = name,
@@ -136,12 +143,23 @@ function api:playAnim(name, index, callback)
     data = dance,
   })
   pingpp.send("dancedance_data", { string.byte(data, 1, -1) }, 1, 7)
-  animator:play(name, index, animation)
+  animator:play(animation)
+  animator:setCallback(callback)
 end
 
 function api:stopAnim()
   animator:stop()
-  pingpp.send("dancedance_stop", {0}, 1, 7)
+  pingpp.send("dancedance_stop", { 0 }, 1, 7)
+end
+
+---@param uuid string
+function api:joinPlayer(uuid)
+  local vars = world.avatarVars()[uuid]
+  printTable(vars, 2)
+  if not vars["dancedance_playing_animation"] or not vars["dancedance_start_time"] then return end
+  pingpp.send("dancedance_join", { string.byte(uuid, 1, -1) }, 1, 7)
+  animator:start(vars["dancedance_start_time"])
+  animator:play(vars["dancedance_playing_animation"])
 end
 
 return api

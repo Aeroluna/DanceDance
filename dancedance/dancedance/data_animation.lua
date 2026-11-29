@@ -20,8 +20,6 @@ end
 ---@field speed number
 ---@field original_parent_types {[string]: string}
 ---@field animators {[string]: {[string]: Animator}}
----@field animate fun(self: self, time: number, parts: {[string]: ModelPart})
----@field overrideParts fun(self: self, state: boolean, parts: {[string]: ModelPart})
 
 ---@class Keyframe
 ---@field time number
@@ -207,57 +205,6 @@ end
 ---@field y number
 ---@field z number
 
----@param self DataAnimation
----@param time number
----@return boolean success
-local animate = function(self, time)
-  time = time * self.speed
-  if (not self.loop) and time > self.length then
-    return false
-  else
-    time = time % self.length
-  end
-
-  for key, part in pairs(config.parts) do
-    local channels = self.animators[key]
-    if channels then
-      local pos_animator = channels.position
-      local rot_animator = channels.rotation
-      if pos_animator then
-        part:setPos(pos_animator:interpolate(time))
-      end
-      if rot_animator then
-        part:setRot(rot_animator:interpolate(time))
-      end
-    end
-  end
-
-  return true
-end
-
----@param self DataAnimation
----@param state boolean
-local overrideParts = function(self, state)
-  if not self.override then return end
-  local original_parent_types = self.original_parent_types
-  for part_name, _ in pairs(self.animators) do
-    local model_part = config.parts[part_name]
-    if model_part then
-      if not original_parent_types[part_name] then
-        original_parent_types[part_name] = model_part:getParentType()
-      end
-
-      if state then
-        model_part:setParentType("None");
-      else
-        model_part:setRot(nil)
-        model_part:setPos(nil)
-        model_part:setParentType(original_parent_types[part_name]);
-      end
-    end
-  end
-end
-
 ---@param raw string Base64 encoded Deflate compressed JSON
 ---@return DataAnimation
 function DataAnimation(raw)
@@ -273,9 +220,7 @@ function DataAnimation(raw)
     length = serialized_animation.length,
     speed = serialized_animation.speed,
     original_parent_types = {},
-    animators = {},
-    animate = animate,
-    overrideParts = overrideParts
+    animators = {}
   }
 
   ---keyframe deserialization
