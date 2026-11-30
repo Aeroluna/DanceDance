@@ -15,6 +15,55 @@ local playing_callback
 local synced_start_time = 0
 local start_time = 0
 
+--https://discord.com/channels/1129805506354085959/1234218592187453452/1372450789246894100
+local asin, atan2, abs = math.asin, math.atan2, math.abs
+local pi = math.pi
+
+---@param mat Matrix4|Matrix3
+---@return Vector3
+local function mat2eulerZYX(mat)
+  ---@type number, number, number
+  local x, y, z
+  local query = mat.v31 -- are we in Gimbal Lock?
+  if abs(query) < 0.9999 then
+    y = asin(-mat.v31)
+    z = atan2(mat.v21, mat.v11)
+    x = atan2(mat.v32, mat.v33)
+  elseif query < 0 then -- approx -1, gimbal lock
+    y = pi / 2
+    z = -atan2(-mat.v23, mat.v22)
+    x = 0
+  else -- approx 1, gimbal lock
+    y = -pi / 2
+    z = atan2(-mat.v23, mat.v22)
+    x = 0
+  end
+  return vec(x, y, z):toDeg()
+end
+
+--- Extract the rotation component from a transform matrix. Also returns the scale of the matrix.
+---@param mat Matrix4|Matrix3
+---@return Matrix4, Vector3
+local function extractRotation(mat)
+  local sx = mat.c1:length()
+  local sy = mat.c2:length()
+  local sz = mat.c3:length()
+  if #mat == 4 then mat = mat:deaugmented() end
+  return (mat * matrices.scale3(sx, sy, sz):invert()):augmented(), vec(sx, sy, sz)
+end
+
+---this should only be used with `pcall`
+---@param pos Vector3
+---@param rot Vector3
+local function sillySetTransform(pos, rot)
+	local _x, _, _z = player:getPos():unpack()
+	silly:setPos(_x, 321, _z, true)
+	silly:setPos(pos.x, 321, pos.z, true)
+	silly:setPos(pos.x, pos.y, pos.z, true)
+	silly:setPos(pos.x, pos.y, pos.z)
+  silly.setRot(rot.x, rot.y)
+end
+
 ---@param anim DataAnimation
 ---@param time number
 ---@return boolean success
@@ -85,6 +134,27 @@ function api:start(time)
   synced_start_time = time
 end
 
+---@param matrix Matrix4
+---@param posOffset Vector3?
+---@param rotOffset Vector3?
+function api:track(matrix, posOffset, rotOffset)
+  config.root:setParentType("World")
+  ---@type ModelPart
+  local root = config.root
+  local rotMat = extractRotation(matrix)
+  local rot = mat2eulerZYX(rotMat)
+  local pos = matrix:apply() * 16
+  if posOffset then
+    pos = pos + rotMat:apply(posOffset)
+  end
+  if rotOffset then
+    rot = rot + rotOffset
+  end
+  root:setPos(pos)
+  root:setRot(rot)
+  pcall(sillySetTransform, pos / 16, rot)
+end
+
 ---@param animation DataAnimation
 function api:play(animation)
   if not playing then
@@ -119,6 +189,11 @@ function api:stop()
     if playing_callback then playing_callback() end
     playing_callback = nil
   end
+
+  local root = config.root
+  root:setPos(nil)
+  root:setRot(nil)
+  root:setParentType("None")
 end
 
 ---@return boolean

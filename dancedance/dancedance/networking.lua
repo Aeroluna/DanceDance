@@ -1,5 +1,6 @@
 local pingpp = require("../libs/pingpp")
 local animator = require("./animator")
+local config = require("./config")
 
 ---@param max any
 ---@return integer
@@ -58,6 +59,7 @@ local vars = {}
 ---@field join_type string
 ---@field animations DataAnimation[]
 ---@field index integer
+---@field matrix Matrix4?
 
 ---@param uuid string caller uuid
 ---@param time number time when ping was sent
@@ -80,13 +82,16 @@ function vars.join(uuid, time)
     current_join_type = "closed"
     local local_index = random_from_list(available_roles)
     local remote_index = random_from_list(available_roles)
+    local matrix = config.root:partToWorldMatrix()
     animator:start(time)
+    animator:track(matrix)
     animator:play(current_animations[local_index])
     return {
       start_time = current_start_time,
       join_type = current_join_type,
       animations = current_animations,
       index = remote_index,
+      matrix = matrix
     }
   end
 end
@@ -163,6 +168,7 @@ pingpp.register("dancedance_join", function(byteArray)
       current_join_type = res.join_type
       current_animations = res.animations
       animator:start(res.start_time)
+      if res.matrix then animator:track(res.matrix, vec(0, 0, -30), vec(0, 180, 0)) end
       animator:play(current_animations[res.index])
     end
   end
