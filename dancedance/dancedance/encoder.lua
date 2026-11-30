@@ -10,17 +10,20 @@ local config = require("./config")
 
 ---@class Manifest
 ---@field name string
+---@field join string
+---@field random string
 ---@field animations ManifestAnimation[]
 
 ---@class ManifestAnimation
 ---@field path string
 ---@field speed number
+---@field parts {[string]: string}
 
 ---@param path string
 ---@return Manifest[]
 local function getManifest(path)
   local encode_file = path
-  local read_buffer = data:createBuffer(1024000)
+  local read_buffer = data:createBuffer()
   local read_success, read_stream = pcall(file.openReadStream, file, encode_file)
   if not read_success then
     print("Failed to open read stream:", read_stream)
@@ -124,9 +127,22 @@ function api:encode()
           if animation then
             local animators = {}
             local parts = {}
+            local part_map = manifest_animation.parts
             for _, animator in pairs(animation.animators) do
               if animator.keyframes then
-                table.insert(parts, animator.name)
+                --remap parts if part map is included
+                local part_name
+                if part_map then
+                  if part_map[animator.name] then
+                    part_name = part_map[animator.name]
+                  else
+                    goto continue
+                  end
+                else
+                  part_name = animator.name
+                end
+
+                table.insert(parts, part_name)
                 local channels = {}
                 for _, keyframe in pairs(animator.keyframes) do
                   local keyframes = channels[keyframe.channel]
@@ -156,15 +172,16 @@ function api:encode()
                   end)
                 end
 
-                animators[animator.name] = channels
+                animators[part_name] = channels
               end
+              ::continue::
             end
 
             local result = toJson({
               loop = animation.loop,
               override = animation.override,
               length = animation.length,
-              speed = manifest_animation.speed,
+              speed = manifest_animation.speed or 1,
               parts = parts,
               keyframes = animators,
             })
@@ -184,13 +201,15 @@ function api:encode()
 
         write_buffer:writeString(toJson({
           name = manifest.name,
+          join = manifest.join or "copy",
+          random = manifest.random,
           animations = encoded_animations,
         }))
         write_buffer:setPosition(0)
         write_buffer:writeToStream(write_stream)
         write_buffer:close()
         write_stream:close()
-        print("Output to "..output_file)
+        print("Output to " .. output_file)
       end
     end
   end

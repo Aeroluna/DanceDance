@@ -75,7 +75,6 @@ end
 function api:start(time)
   api:stop()
   start_time = time
-  avatar:store("dancedance_start_time", start_time)
 end
 
 ---@param animation DataAnimation
@@ -90,11 +89,9 @@ function api:play(animation)
 
   overrideParts(animation, true)
   playing_animation = animation
-  avatar:store("dancedance_playing_animation", animation)
 end
 
 function api:stop()
-  avatar:store("dancedance_start_time", nil)
   if playing then
     playing = false
     events.RENDER:remove(render)
@@ -102,7 +99,6 @@ function api:stop()
     if playing_animation then
       overrideParts(playing_animation, false)
       playing_animation = nil
-      avatar:store("dancedance_playing_animation", nil)
     end
 
     if playing_callback then playing_callback() end
