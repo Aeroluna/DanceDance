@@ -12,11 +12,14 @@ local config = require("./config")
 ---@field name string
 ---@field join string
 ---@field random string
+---@field intros integer[]
+---@field roles integer[]
 ---@field animations ManifestAnimation[]
 
 ---@class ManifestAnimation
 ---@field path string
 ---@field speed number
+---@field sync boolean
 ---@field parts {[string]: string}
 
 ---@param path string
@@ -177,12 +180,20 @@ function api:encode()
               ::continue::
             end
 
+            --cant use 'or' here because of boolean stuff
+            --imagine if lua had '??' for null checking
+            local sync = true
+            if manifest_animation.sync ~= nil then
+              sync = manifest_animation.sync
+            end
+
             local result = toJson({
               loop = animation.loop,
               override = animation.override,
               length = animation.length,
               speed = manifest_animation.speed or 1,
               parts = parts,
+              sync = sync,
               keyframes = animators,
             })
             result = zlib.Deflate.Compress(result)
@@ -202,7 +213,9 @@ function api:encode()
         write_buffer:writeString(toJson({
           name = manifest.name,
           join = manifest.join or "copy",
-          random = manifest.random,
+          random = manifest.random or "true_random",
+          intros = manifest.intros,
+          roles = manifest.roles,
           animations = encoded_animations,
         }))
         write_buffer:setPosition(0)

@@ -4,6 +4,7 @@ local config = require("./config")
 local api = {}
 
 local playing = false
+local started = false
 
 ---@type DataAnimation
 local playing_animation
@@ -11,6 +12,7 @@ local playing_animation
 ---@type function
 local playing_callback
 
+local synced_start_time = 0
 local start_time = 0
 
 ---@param anim DataAnimation
@@ -18,10 +20,10 @@ local start_time = 0
 ---@return boolean success
 local animate = function(anim, time)
   time = time * anim.speed
-  if (not anim.loop) and time > anim.length then
-    return false
-  else
+  if anim.loop == "loop" then
     time = time % anim.length
+  elseif (anim.loop ~= "hold") and time > anim.length then
+    return false
   end
 
   for key, part in pairs(config.parts) do
@@ -44,7 +46,6 @@ end
 ---@param anim DataAnimation
 ---@param state boolean
 local overrideParts = function(anim, state)
-  if not anim.override then return end
   local original_parent_types = anim.original_parent_types
   for part_name, _ in pairs(anim.animators) do
     local model_part = config.parts[part_name]
@@ -54,11 +55,17 @@ local overrideParts = function(anim, state)
       end
 
       if state then
-        model_part:setParentType("None");
+        if anim.override then
+          model_part:setParentType("None");
+        end
       else
+        if anim.override then
+          model_part:setParentType(original_parent_types[part_name]);
+        end
+
+        --even if we dont override parenttypes, we still need to reset the animation on the part
         model_part:setRot(nil)
         model_part:setPos(nil)
-        model_part:setParentType(original_parent_types[part_name]);
       end
     end
   end
@@ -74,7 +81,8 @@ end
 
 function api:start(time)
   api:stop()
-  start_time = time
+  started = true
+  synced_start_time = time
 end
 
 ---@param animation DataAnimation
@@ -89,9 +97,16 @@ function api:play(animation)
 
   overrideParts(animation, true)
   playing_animation = animation
+
+  if animation.sync then
+    start_time = synced_start_time
+  else
+    start_time = world.getTime()
+  end
 end
 
 function api:stop()
+  started = false
   if playing then
     playing = false
     events.RENDER:remove(render)
@@ -109,6 +124,11 @@ end
 ---@return boolean
 function api:getPlaying()
   return playing
+end
+
+---@return boolean
+function api:getStarted()
+  return started
 end
 
 ---@param callback function

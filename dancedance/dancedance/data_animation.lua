@@ -13,10 +13,11 @@ local function parseBase64(string)
 end
 
 ---@class DataAnimation
----@field loop boolean
+---@field loop string
 ---@field override boolean
 ---@field length number
 ---@field speed number
+---@field sync boolean
 ---@field original_parent_types {[string]: string}
 ---@field animators {[string]: {[string]: Animator}}
 
@@ -187,6 +188,7 @@ end
 ---@field override boolean
 ---@field length number,
 ---@field speed number,
+---@field sync boolean,
 ---@field parts string[],
 ---@field keyframes {[string]: {[string]: SerializedKeyframe[]}},
 
@@ -214,10 +216,11 @@ function DataAnimation(raw)
 
   ---@type DataAnimation
   local data_animation = {
-    loop = serialized_animation.loop == "loop",
+    loop = serialized_animation.loop,
     override = serialized_animation.override,
     length = serialized_animation.length,
     speed = serialized_animation.speed,
+    sync = serialized_animation.sync,
     original_parent_types = {},
     animators = {}
   }

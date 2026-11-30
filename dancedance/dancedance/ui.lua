@@ -37,7 +37,7 @@ function api:createAction()
       if animator:getPlaying() and last_action == action  then
         networking:stopAnim()
       else
-        networking:playAnim(name, 1, callback)
+        networking:playAnim(name, callback)
         action:setToggled(true)
         last_action = action
       end

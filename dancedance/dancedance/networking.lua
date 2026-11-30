@@ -1,6 +1,19 @@
 local pingpp = require("../libs/pingpp")
 local animator = require("./animator")
 
+---@param max any
+---@return integer
+local function random_int(max)
+  return math.floor(math.random() * max) + 1
+end
+
+---@generic T
+---@param list T[]
+---@return T
+local function random_from_list(list)
+  return list[random_int(#list)]
+end
+
 ---all the received data
 ---for hosts this is loaded from data
 ---for clients this is received from pings
@@ -11,6 +24,8 @@ local dance_animations = {}
 local current_start_time
 local current_join_type
 local current_animations
+
+local available_roles
 
 ---@param name string
 ---@param index integer
@@ -44,20 +59,34 @@ local vars = {}
 ---@field animations DataAnimation[]
 ---@field index integer
 
----@param uuid string
----@param random number
+---@param uuid string caller uuid
+---@param time number time when ping was sent
 ---@return State?
-function vars.join(uuid, random)
+function vars.join(uuid, time)
   if world.avatarVars()[uuid].dancedance.target ~= avatar:getUUID() then return end
   if not animator:getPlaying() then return end
 
+  math.randomseed(time)
   if current_join_type == "copy" then
-    local index = math.floor(random * #current_animations) + 1
+    local index = random_int(#current_animations)
     return {
       start_time = current_start_time,
       join_type = current_join_type,
       animations = current_animations,
       index = index,
+    }
+  elseif current_join_type == "duo" then
+    current_start_time = time
+    current_join_type = "closed"
+    local local_index = random_from_list(available_roles)
+    local remote_index = random_from_list(available_roles)
+    animator:start(time)
+    animator:play(current_animations[local_index])
+    return {
+      start_time = current_start_time,
+      join_type = current_join_type,
+      animations = current_animations,
+      index = remote_index,
     }
   end
 end
@@ -71,6 +100,7 @@ avatar:store("dancedance", vars)
 ---@field index integer
 ---@field start_time integer
 ---@field join_type string
+---@field roles string[]
 
 pingpp.register("dancedance_start", function(byteArray)
   if host:isHost() then return end -- host does not use this ping
@@ -82,6 +112,9 @@ pingpp.register("dancedance_start", function(byteArray)
   animator:start(start_time)
   current_start_time = start_time
   current_join_type = data.join_type
+  available_roles = data.roles
+
+  --load dance from cache if available
   if dance_animations[name] and dance_animations[name][index] then
     animator:play(dance_animations[name][index])
     current_animations = dance_animations[name]
@@ -95,13 +128,19 @@ end, false, false)
 
 pingpp.register("dancedance_data", function(byteArray)
   if host:isHost() then return end -- host does not use this ping
+
+  --save animation to cache
   ---@type PingData
   local data = parseJson(string.char(table.unpack(byteArray)))
   local name = data.name
   local index = data.index
   local animation = setAnimation(name, index, data.data)
-  animator:play(animation)
-  current_animations = dance_animations[name]
+
+  --attempt to play animation if animator has already started
+  if animator:getStarted() then
+    animator:play(animation)
+    current_animations = dance_animations[name]
+  end
 end, true, true)
 
 pingpp.register("dancedance_stop", function(_)
@@ -117,7 +156,7 @@ pingpp.register("dancedance_join", function(byteArray)
   if target_vars and target_vars.join then
     vars.target = input.uuid
     ---@type boolean, State
-    local ok, res = pcall(target_vars.join, avatar:getUUID(), input.random)
+    local ok, res = pcall(target_vars.join, avatar:getUUID(), input.time)
     vars.target = nil
     if ok and res and res.start_time and res.join_type and res.animations and res.index then
       current_start_time = res.start_time
@@ -137,7 +176,9 @@ if not host:isHost() then return api end
 ---@class DanceData
 ---@field name string
 ---@field join string
----@field split string
+---@field random string
+---@field intros integer[]
+---@field roles integer[]
 ---@field animations string[]
 
 local config = require("./config")
@@ -184,12 +225,22 @@ function api:readLocalData()
 end
 
 ---@param name string
----@param index integer
 ---@param callback function host-only callback when animation finishes
-function api:playAnim(name, index, callback)
+function api:playAnim(name, callback)
   local data = api:readLocalData()[name]
   local dances = data.animations
-  local animation = setAnimation(name, index, dances)
+  local index
+  local animation
+
+  if data.join == "duo" then
+    --duo types need to play an intro until a remote joins
+    index = random_from_list(data.intros)
+    available_roles = data.roles
+  else
+    index = random_int(#dances)
+  end
+
+  animation = setAnimation(name, index, dances)
 
   local start_time = world.getTime()
   local start = toJson({
@@ -197,6 +248,7 @@ function api:playAnim(name, index, callback)
     index = index,
     start_time = start_time,
     join_type = data.join,
+    roles = available_roles,
   })
   pingpp.send("dancedance_start", { string.byte(start, 1, -1) }, 1, 7)
   animator:start(start_time)
@@ -223,7 +275,7 @@ end
 function api:joinPlayer(uuid)
   local out = toJson({
     uuid = uuid,
-    random = math.random(), ---randomization is done before the ping to ensure all clients get the same random number
+    time = world.getTime(),
   })
   pingpp.send("dancedance_join", { string.byte(out, 1, -1) }, 1, 7)
 end
