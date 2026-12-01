@@ -58,12 +58,29 @@ end
 local function sillySetTransform(pos, rot)
   ---@diagnostic disable-next-line: undefined-global
   local silly = silly
-	local _x, _, _z = player:getPos():unpack()
-	silly:setPos(_x, 321, _z, true)
-	silly:setPos(pos.x, 321, pos.z, true)
-	silly:setPos(pos.x, pos.y, pos.z, true)
-	silly:setPos(pos.x, pos.y, pos.z)
+  local _x, _, _z = player:getPos():unpack()
+  silly:setPos(_x, 321, _z, true)
+  silly:setPos(pos.x, 321, pos.z, true)
+  silly:setPos(pos.x, pos.y, pos.z, true)
+  silly:setPos(pos.x, pos.y, pos.z)
   silly.setRot(rot.x, rot.y)
+end
+
+local loading_icon
+
+local function createLoadingIcon()
+  if not loading_icon then
+    loading_icon = models:newPart("", "Head"):setPos(vec(0, 45, 0))
+    loading_icon:newPart("", "Camera"):newText(""):text(":loading:")
+        :alignment("CENTER"):setOutline(true)
+  end
+end
+
+local function destroyLoadingIcon()
+  if loading_icon then
+    loading_icon:remove()
+    loading_icon = nil
+  end
 end
 
 ---@param anim DataAnimation
@@ -130,10 +147,13 @@ local function render(delta)
   end
 end
 
+--this should always be called before play
+---@param time integer
 function api:start(time)
   api:stop()
   started = true
   synced_start_time = time
+  createLoadingIcon()
 end
 
 ---@param matrix Matrix4
@@ -157,8 +177,10 @@ function api:track(matrix, posOffset, rotOffset)
   pcall(sillySetTransform, pos / 16, rot)
 end
 
+--start should always be called before this
 ---@param animation DataAnimation
 function api:play(animation)
+  destroyLoadingIcon()
   if not playing then
     playing = true
     events.RENDER:register(render)
@@ -178,6 +200,7 @@ function api:play(animation)
 end
 
 function api:stop()
+  destroyLoadingIcon()
   started = false
   if playing then
     playing = false

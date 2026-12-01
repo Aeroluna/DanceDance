@@ -24,3 +24,7 @@ join_key:setOnPress(function()
     end
   end
 end)
+
+keybinds:newKeybind("lock", "key.keyboard.v"):setOnPress(function()
+  host:setUnlockCursor(not host:isCursorUnlocked())
+end)

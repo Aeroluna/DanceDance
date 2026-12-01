@@ -186,12 +186,12 @@ pingpp.register("dancedance_join", function(byteArray)
     ---@type boolean, State
     local ok, res = pcall(target_vars.join, avatar:getUUID(), input.time)
     vars.target = nil
-    if ok and res and res.start_time and res.join_type and res.animations and res.index and res.offset then
+    if ok and res and res.start_time and res.join_type and res.animations and res.index then
       current_start_time = res.start_time
       current_join_type = res.join_type
       current_animations = res.animations
       animator:start(res.start_time)
-      if res.matrix then animator:track(res.matrix, res.offset.position, res.offset.rotation) end
+      if res.matrix and res.offset then animator:track(res.matrix, res.offset.position, res.offset.rotation) end
       animator:play(current_animations[res.index])
     end
   end
