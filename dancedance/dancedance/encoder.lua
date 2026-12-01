@@ -10,10 +10,11 @@ local config = require("./config")
 
 ---@class Manifest
 ---@field name string
----@field join string
----@field random string
----@field intros integer[]
----@field roles integer[]
+---@field join string?
+---@field random string?
+---@field intros integer[]?
+---@field roles integer[]?
+---@field offset ManifestOffset?
 ---@field animations ManifestAnimation[]
 
 ---@class ManifestAnimation
@@ -21,6 +22,10 @@ local config = require("./config")
 ---@field speed number
 ---@field sync boolean
 ---@field parts {[string]: string}
+
+---@class ManifestOffset
+---@field position number[]
+---@field rotation number[]
 
 ---@param path string
 ---@return Manifest[]
@@ -216,6 +221,7 @@ function api:encode()
           random = manifest.random or "true_random",
           intros = manifest.intros,
           roles = manifest.roles,
+          offset = manifest.offset,
           animations = encoded_animations,
         }))
         write_buffer:setPosition(0)

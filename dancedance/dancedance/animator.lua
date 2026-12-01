@@ -56,6 +56,8 @@ end
 ---@param pos Vector3
 ---@param rot Vector3
 local function sillySetTransform(pos, rot)
+  ---@diagnostic disable-next-line: undefined-global
+  local silly = silly
 	local _x, _, _z = player:getPos():unpack()
 	silly:setPos(_x, 321, _z, true)
 	silly:setPos(pos.x, 321, pos.z, true)

@@ -15,6 +15,12 @@ local function random_from_list(list)
   return list[random_int(#list)]
 end
 
+---@param list number[]
+---@return Vector3
+local function list_to_vec(list)
+  return vec(list[1], list[2], list[3])
+end
+
 ---all the received data
 ---for hosts this is loaded from data
 ---for clients this is received from pings
@@ -27,6 +33,14 @@ local current_join_type
 local current_animations
 
 local available_roles
+
+
+---@class Offset
+---@field position Vector3?
+---@field rotation Vector3?
+
+---@type Offset
+local offset = {}
 
 ---@param name string
 ---@param index integer
@@ -60,6 +74,7 @@ local vars = {}
 ---@field animations DataAnimation[]
 ---@field index integer
 ---@field matrix Matrix4?
+---@field offset Offset
 
 ---@param uuid string caller uuid
 ---@param time number time when ping was sent
@@ -91,7 +106,8 @@ function vars.join(uuid, time)
       join_type = current_join_type,
       animations = current_animations,
       index = remote_index,
-      matrix = matrix
+      matrix = matrix,
+      offset = offset
     }
   end
 end
@@ -106,6 +122,7 @@ avatar:store("dancedance", vars)
 ---@field start_time integer
 ---@field join_type string
 ---@field roles string[]
+---@field offset Offset
 
 pingpp.register("dancedance_start", function(byteArray)
   if host:isHost() then return end -- host does not use this ping
@@ -118,6 +135,13 @@ pingpp.register("dancedance_start", function(byteArray)
   current_start_time = start_time
   current_join_type = data.join_type
   available_roles = data.roles
+  if data.offset then
+    offset.position = list_to_vec(data.offset.position)
+    offset.rotation = list_to_vec(data.offset.rotation)
+  else
+    offset.position = nil
+    offset.rotation = nil
+  end
 
   --load dance from cache if available
   if dance_animations[name] and dance_animations[name][index] then
@@ -154,7 +178,6 @@ pingpp.register("dancedance_stop", function(_)
 end, false, false)
 
 -- this ping is used for local joining remote
-
 pingpp.register("dancedance_join", function(byteArray)
   local input = parseJson(string.char(table.unpack(byteArray)))
   local target_vars = world.avatarVars()[input.uuid].dancedance
@@ -163,12 +186,12 @@ pingpp.register("dancedance_join", function(byteArray)
     ---@type boolean, State
     local ok, res = pcall(target_vars.join, avatar:getUUID(), input.time)
     vars.target = nil
-    if ok and res and res.start_time and res.join_type and res.animations and res.index then
+    if ok and res and res.start_time and res.join_type and res.animations and res.index and res.offset then
       current_start_time = res.start_time
       current_join_type = res.join_type
       current_animations = res.animations
       animator:start(res.start_time)
-      if res.matrix then animator:track(res.matrix, vec(0, 0, -30), vec(0, 180, 0)) end
+      if res.matrix then animator:track(res.matrix, res.offset.position, res.offset.rotation) end
       animator:play(current_animations[res.index])
     end
   end
@@ -183,11 +206,10 @@ if not host:isHost() then return api end
 ---@field name string
 ---@field join string
 ---@field random string
----@field intros integer[]
----@field roles integer[]
+---@field intros integer[]?
+---@field roles integer[]?
+---@field offset Offset?
 ---@field animations string[]
-
-local config = require("./config")
 
 ---@type {[string]: DanceData}
 local dance_data
@@ -242,6 +264,13 @@ function api:playAnim(name, callback)
     --duo types need to play an intro until a remote joins
     index = random_from_list(data.intros)
     available_roles = data.roles
+    if data.offset then
+      offset.position = list_to_vec(data.offset.position)
+      offset.rotation = list_to_vec(data.offset.rotation)
+    else
+      offset.position = nil
+      offset.rotation = nil
+    end
   else
     index = random_int(#dances)
   end
@@ -255,6 +284,7 @@ function api:playAnim(name, callback)
     start_time = start_time,
     join_type = data.join,
     roles = available_roles,
+    offset = data.offset
   })
   pingpp.send("dancedance_start", { string.byte(start, 1, -1) }, 1, 7)
   animator:start(start_time)
