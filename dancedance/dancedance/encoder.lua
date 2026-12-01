@@ -10,10 +10,8 @@ local config = require("./config")
 
 ---@class Manifest
 ---@field name string
----@field join string?
----@field random string?
----@field intros integer[]?
----@field roles integer[]?
+---@field type string?
+---@field roles ManifestRole[]?
 ---@field offset ManifestOffset?
 ---@field animations ManifestAnimation[]
 
@@ -22,6 +20,10 @@ local config = require("./config")
 ---@field speed number
 ---@field sync boolean
 ---@field parts {[string]: string}
+
+---@class ManifestRole
+---@class intros integer[]
+---@class animations integer[]
 
 ---@class ManifestOffset
 ---@field position number[]
@@ -217,9 +219,7 @@ function api:encode()
 
         write_buffer:writeString(toJson({
           name = manifest.name,
-          join = manifest.join or "copy",
-          random = manifest.random or "true_random",
-          intros = manifest.intros,
+          type = manifest.type or "copy",
           roles = manifest.roles,
           offset = manifest.offset,
           animations = encoded_animations,

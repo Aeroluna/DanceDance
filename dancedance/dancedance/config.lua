@@ -1,13 +1,17 @@
+local anim_root = models.model.anim_root
+local root = anim_root.root
+
 return {
   ---@type ModelPart
-  root = models.model.root,
+  root = models.model.anim_root,
   parts = {
-    ["Head"] = models.model.root.Head,
-    ["Body"] = models.model.root.Body,
-    ["LeftArm"] = models.model.root.LeftArm,
-    ["RightArm"] = models.model.root.RightArm,
-    ["LeftLeg"] = models.model.root.LeftLeg,
-    ["RightLeg"] = models.model.root.RightLeg,
+    ["root"] = root,
+    ["Head"] = root.Head,
+    ["Body"] = root.Body,
+    ["LeftArm"] = root.LeftArm,
+    ["RightArm"] = root.RightArm,
+    ["LeftLeg"] = root.LeftLeg,
+    ["RightLeg"] = root.RightLeg,
   },
   directory = "DanceDance",
 }
