@@ -25,16 +25,13 @@ end
 -- for hosts this is loaded from data
 -- for clients this is received from pings
 -- dances loaded from remote are not saved
----@type {[string]: DataAnimation[]}
+---@type {[integer]: DataAnimation[]}
 local dance_animations = {}
 
 -- used to verify what data to play
 -- may be nil
-local current_name
-local current_index
-
--- used by join_text to check if already doing this dance
 local current_uuid
+local current_index
 
 local current_start_time
 local current_type
@@ -58,15 +55,15 @@ local current_roles
 ---@type Offset
 local offset = {}
 
----@param name string
+---@param uuid integer
 ---@param index integer
 ---@param data string[]
 ---@return DataAnimation
-local function setAnimation(name, index, data)
-  local animations = dance_animations[name]
+local function setAnimation(uuid, index, data)
+  local animations = dance_animations[uuid]
   if not animations then
     animations = {}
-    dance_animations[name] = animations
+    dance_animations[uuid] = animations
   end
 
   if not animations[index] then
@@ -144,9 +141,29 @@ avatar:store("dancedance", vars)
 
 -- these three pings are used for animating the local character
 
+---@param byte_array integer[]
+---@return any
+local function parse(byte_array)
+  return parseJson(string.char(table.unpack(byte_array)))
+end
+
+---@param id string
+---@param byte_array integer[]
+---@return any
+local function safeParse(id, byte_array)
+  local ok, res = pcall(parse, byte_array)
+  if ok then
+    return res
+  else
+    -- im not sure why, but sometimes the data received can get mangled
+    -- in that case, purge the pingpp cache for this callback
+    pingpp:clearCache(id, byte_array)
+    return nil
+  end
+end
+
 ---@class PingStart
 ---@field uuid integer
----@field name string
 ---@field index integer
 ---@field start_time integer
 ---@field type string
@@ -156,67 +173,57 @@ avatar:store("dancedance", vars)
 
 pingpp.register("dancedance_start", function(byteArray)
   ---@type PingStart
-  local data = parseJson(string.char(table.unpack(byteArray)))
-  local name = data.name
-  local index = data.index
-  local start_time = data.start_time
-  if not host:isHost() then animator:start(start_time) end
-  current_uuid = data.uuid
-  current_start_time = start_time
-  current_name = name
-  current_index = index
-  current_type = data.type
-  current_role_index = data.local_role
-  current_roles = data.roles
-  if data.offset then
-    offset.position = list_to_vec(data.offset.position)
-    offset.rotation = list_to_vec(data.offset.rotation)
-  else
-    offset.position = nil
-    offset.rotation = nil
-  end
+  local data = safeParse("dancedance_data", byteArray)
+  if data then
+    local index = data.index
+    local start_time = data.start_time
+    if not host:isHost() then animator:start(start_time) end
+    current_uuid = data.uuid
+    current_start_time = start_time
+    current_index = index
+    current_type = data.type
+    current_role_index = data.local_role
+    current_roles = data.roles
+    if data.offset then
+      offset.position = list_to_vec(data.offset.position)
+      offset.rotation = list_to_vec(data.offset.rotation)
+    else
+      offset.position = nil
+      offset.rotation = nil
+    end
 
-  -- load dance from cache if available
-  if dance_animations[name] and dance_animations[name][index] then
-    animator:play(dance_animations[name][index])
-    current_animations = dance_animations[name]
+    -- load dance from cache if available
+    if dance_animations[current_uuid] and dance_animations[current_uuid][index] then
+      animator:play(dance_animations[current_uuid][index])
+      current_animations = dance_animations[current_uuid]
+    end
   end
-end, false, false)
+end, true, false) -- this ping could be large enough to require chunking
 
 ---@class PingData
----@field name string
+---@field uuid integer
 ---@field index integer
 ---@field data string[]
 
----@param byte_array integer[]
----@return PingData
-local function parse(byte_array)
-  return parseJson(string.char(table.unpack(byte_array)))
-end
-
 pingpp.register("dancedance_data", function(byteArray)
   -- save animation to cache
-  ---@type boolean, PingData
-  local ok, data = pcall(parse, byteArray)
-  if ok then
-    local name = data.name
+  ---@type PingData
+  local data = safeParse("dancedance_data", byteArray)
+  if data then
+    local uuid = data.uuid
     local index = data.index
-    local animation = setAnimation(name, index, data.data)
+    local animation = setAnimation(uuid, index, data.data)
 
     -- attempt to play animation if animator has already started
-    if animator:getStarted() and name == current_name and index == current_index then
+    if animator:getStarted() and uuid == current_uuid and index == current_index then
       animator:play(animation)
-      current_animations = dance_animations[name]
+      current_animations = dance_animations[uuid]
     end
-  else
-    -- im not sure why, but sometimes the data received can just be garbage
-    -- in that case, purge the pingpp cache for this callback
-    pingpp:clearCache("dancedance_data")
   end
 end, true, true)
 
 pingpp.register("dancedance_stop", function()
-  current_name = nil
+  current_uuid = nil
   current_index = nil
   animator:stop()
 end, false, false)
@@ -337,7 +344,6 @@ function api:playAnim(name, role, callback)
   local start_time = world.getTime()
   local start = toJson({
     uuid = data.uuid,
-    name = name,
     index = index,
     start_time = start_time,
     type = data.type,
@@ -349,7 +355,7 @@ function api:playAnim(name, role, callback)
   animator:start(start_time)
 
   local out = toJson({
-    name = name,
+    uuid = data.uuid,
     index = index,
     data = dances,
   })
