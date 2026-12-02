@@ -2,19 +2,19 @@
 
 Dance with your friends!
 
-## Features:
+## Features
 
  - Syncing animations with your friends
  - Playing animations from data (infinite animations!)
  - Sharing animations between players (only one person needs the animation for everyone to join)
  - An action wheel for selecting animations
 
-## Credits:
+## Credits
 
  - [zlib](https://safeteewow.github.io/LibDeflate/source/LibDeflate.lua.html) (heavily modified)
  - [ping++ by NotAModerator](https://github.com/NotAModerator/pingpp/tree/main) (slightly modified)
 
-## Installation:
+## Installation
 
 All config is set in `dancedance/config.lua`
 
