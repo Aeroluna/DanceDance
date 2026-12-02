@@ -15,7 +15,12 @@ local playing_callback
 local synced_start_time = 0
 local start_time = 0
 
---https://discord.com/channels/1129805506354085959/1234218592187453452/1372450789246894100
+local function popCallback()
+  if playing_callback then playing_callback() end
+  playing_callback = nil
+end
+
+-- https://discord.com/channels/1129805506354085959/1234218592187453452/1372450789246894100
 local asin, atan2, abs = math.asin, math.atan2, math.abs
 local pi = math.pi
 
@@ -41,7 +46,7 @@ local function mat2eulerZYX(mat)
   return vec(x, y, z):toDeg()
 end
 
---- Extract the rotation component from a transform matrix. Also returns the scale of the matrix.
+-- Extract the rotation component from a transform matrix. Also returns the scale of the matrix.
 ---@param mat Matrix4|Matrix3
 ---@return Matrix4, Vector3
 local function extractRotation(mat)
@@ -52,7 +57,7 @@ local function extractRotation(mat)
   return (mat * matrices.scale3(sx, sy, sz):invert()):augmented(), vec(sx, sy, sz)
 end
 
----this should only be used with `pcall`
+-- this should only be used with `pcall`
 ---@param pos Vector3
 ---@param rot Vector3
 local function sillySetTransform(pos, rot)
@@ -151,10 +156,13 @@ function api:startLoadingIcon()
   createLoadingIcon()
 end
 
---this should always be called before play
+-- this should always be called before play
 ---@param time integer
 function api:start(time)
-  api:stop()
+  if started then
+    api:stop()
+  end
+
   started = true
   synced_start_time = time
   createLoadingIcon()
@@ -181,7 +189,7 @@ function api:track(matrix, posOffset, rotOffset)
   pcall(sillySetTransform, pos / 16, rot)
 end
 
---start should always be called before this
+-- start should always be called before this
 ---@param animation DataAnimation
 function api:play(animation)
   destroyLoadingIcon()
@@ -190,7 +198,6 @@ function api:play(animation)
     events.RENDER:register(render)
   elseif playing_animation then
     overrideParts(playing_animation, false)
-    if playing_callback then playing_callback() end
   end
 
   overrideParts(animation, true)
@@ -214,10 +221,9 @@ function api:stop()
       overrideParts(playing_animation, false)
       playing_animation = nil
     end
-
-    if playing_callback then playing_callback() end
-    playing_callback = nil
   end
+
+  popCallback()
 
   local root = config.root
   root:setPos(nil)

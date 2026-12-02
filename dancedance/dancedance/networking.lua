@@ -21,12 +21,17 @@ local function list_to_vec(list)
   return vec(list[1], list[2], list[3])
 end
 
----all the received data
----for hosts this is loaded from data
----for clients this is received from pings
----dances loaded from remote are not saved
+-- all the received data
+-- for hosts this is loaded from data
+-- for clients this is received from pings
+-- dances loaded from remote are not saved
 ---@type {[string]: DataAnimation[]}
 local dance_animations = {}
+
+-- used to verify what data to play
+-- may be nil
+local current_name
+local current_index
 
 local current_start_time
 local current_join_type
@@ -106,7 +111,7 @@ function vars.join(uuid, time)
     current_start_time = time
     current_join_type = "closed"
     local local_index = random_from_list(current_roles[current_role_index].animations)
-    --this could have more complicated logic, but for now just assume there are only 2 roles and get whatever index isnt taken
+    -- this could have more complicated logic, but for now just assume there are only 2 roles and get whatever index isnt taken
     local remote_role_index = #current_roles == 1 and 1 or (3 - current_role_index)
     local remote_index = random_from_list(current_roles[remote_role_index].animations)
     local matrix = config.root:partToWorldMatrix()
@@ -126,7 +131,7 @@ end
 
 avatar:store("dancedance", vars)
 
---- these three pings are used for animating the local character
+-- these three pings are used for animating the local character
 
 ---@class PingStart
 ---@field name string
@@ -143,8 +148,10 @@ pingpp.register("dancedance_start", function(byteArray)
   local name = data.name
   local index = data.index
   local start_time = data.start_time
-  animator:start(start_time)
+  if not host:isHost() then animator:start(start_time) end
   current_start_time = start_time
+  current_name = name
+  current_index = index
   current_join_type = data.type
   current_role_index = data.local_role
   current_roles = data.roles
@@ -156,7 +163,7 @@ pingpp.register("dancedance_start", function(byteArray)
     offset.rotation = nil
   end
 
-  --load dance from cache if available
+  -- load dance from cache if available
   if dance_animations[name] and dance_animations[name][index] then
     animator:play(dance_animations[name][index])
     current_animations = dance_animations[name]
@@ -169,21 +176,23 @@ end, false, false)
 ---@field data string[]
 
 pingpp.register("dancedance_data", function(byteArray)
-  --save animation to cache
+  -- save animation to cache
   ---@type PingData
   local data = parseJson(string.char(table.unpack(byteArray)))
   local name = data.name
   local index = data.index
   local animation = setAnimation(name, index, data.data)
 
-  --attempt to play animation if animator has already started
-  if animator:getStarted() then
+  -- attempt to play animation if animator has already started
+  if animator:getStarted() and name == current_name and index == current_index then
     animator:play(animation)
     current_animations = dance_animations[name]
   end
 end, true, true)
 
 pingpp.register("dancedance_stop", function(_)
+  current_name = nil
+  current_index = nil
   animator:stop()
 end, false, false)
 
@@ -226,7 +235,7 @@ if not host:isHost() then return api end
 ---@type {[string]: DanceData}
 local dance_data
 
----reads data from local data folder
+-- reads data from local data folder
 ---@return {[string]: DanceData}
 function api:readLocalData()
   if dance_data then
@@ -275,7 +284,7 @@ function api:playAnim(name, role, callback)
   local role_index
   local roles
   if data.type == "duo" then
-    --duo types need to play an intro until a remote joins
+    -- duo types need to play an intro until a remote joins
     local picked_role_index = role or random_int(#data.roles)
     local picked_role = data.roles[picked_role_index]
     index = random_from_list(picked_role.intros)
@@ -307,13 +316,14 @@ function api:playAnim(name, role, callback)
     offset = data.offset,
   })
   pingpp.send("dancedance_start", { string.byte(start, 1, -1) }, 1, 7)
+  animator:start(start_time)
 
   local out = toJson({
     name = name,
     index = index,
     data = dances,
   })
-  pingpp.send("dancedance_data", { string.byte(out, 1, -1) }, 1, 7)
+  pingpp.send("dancedance_data", { string.byte(out, 1, -1) }, 2, 7)
   animator:setCallback(callback)
 end
 

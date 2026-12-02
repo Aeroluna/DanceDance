@@ -84,7 +84,7 @@ function api:createAction()
     end
 
     action:setOnLeftClick(function()
-      if animator:getPlaying() and last_action == action then
+      if animator:getStarted() and last_action == action then
         networking:stopAnim()
       else
         if selected[action] then
@@ -102,6 +102,7 @@ function api:createAction()
     end)
   end
 
+  -- thank you auto animations
   while n_actions % 8 ~= 0 do
     n_actions = n_actions + 1
     page:newAction():hoverColor(0, 0, 0)
