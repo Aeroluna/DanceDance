@@ -188,18 +188,30 @@ end, false, false)
 ---@field index integer
 ---@field data string[]
 
+---@param byte_array integer[]
+---@return PingData
+local function parse(byte_array)
+  return parseJson(string.char(table.unpack(byte_array)))
+end
+
 pingpp.register("dancedance_data", function(byteArray)
   -- save animation to cache
-  ---@type PingData
-  local data = parseJson(string.char(table.unpack(byteArray)))
-  local name = data.name
-  local index = data.index
-  local animation = setAnimation(name, index, data.data)
+  ---@type boolean, PingData
+  local ok, data = pcall(parse, byteArray)
+  if ok then
+    local name = data.name
+    local index = data.index
+    local animation = setAnimation(name, index, data.data)
 
-  -- attempt to play animation if animator has already started
-  if animator:getStarted() and name == current_name and index == current_index then
-    animator:play(animation)
-    current_animations = dance_animations[name]
+    -- attempt to play animation if animator has already started
+    if animator:getStarted() and name == current_name and index == current_index then
+      animator:play(animation)
+      current_animations = dance_animations[name]
+    end
+  else
+    -- im not sure why, but sometimes the data received can just be garbage
+    -- in that case, purge the pingpp cache for this callback
+    pingpp:clearCache("dancedance_data")
   end
 end, true, true)
 

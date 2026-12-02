@@ -1,3 +1,6 @@
+-- https://github.com/NotAModerator/pingpp
+-- added `clearCache(id)`
+
 local api, registeredCallbacks, queue, sizeLimit = {}, {}, {}, 1024
 
 local function fnv(byteArray)
@@ -182,6 +185,17 @@ function events.tick()
 				if channel.decay > 20 then reg.channels[i] = nil end
 			end
 		end
+	end
+end
+
+-- clear the channels and cache of a callback
+-- added by Aeroluna
+---@param id string
+function api:clearCache(id)
+	local callback = registeredCallbacks[fnv({string.byte(id, 1, -1)})]
+	if callback then
+		if callback.channels then callback.channels = {} end
+		if callback.cache then callback.cache = {} end
 	end
 end
 
