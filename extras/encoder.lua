@@ -9,6 +9,68 @@ Example usage:
     encoder:encode()
   end)
 ```
+
+This will look for files ending in `.json` in your `data/DanceDance/encode` directory.
+There should be a corresponding `.bbmodel` file for each json.
+```
+cool_dances.json
+cool_dances.bbmodel
+```
+
+The `.json` file should be structured as following:
+```
+[
+  {
+    "name": "Groove", // will only show up in the action wheel
+    "type": "duet", // valid types are `copy` and `duet`. defaults to `copy`
+    "roles": [ // only used for `duet`
+      {
+        "name": "Kronk", // will only show up in the action wheel
+        "intros": [2], // the indices of animations to use while waiting for someone to join
+        "animations": [4] // the indices of animations to use for the main content
+      },
+      {
+        "name": "Ms. Birdwell",
+        "intros": [1],
+        "animations": [3]
+      }
+    ],
+    "offset": { // only used for `duet`. the position and rotation offset of the joining party
+      "position": [0, 0, -30],
+      "rotation": [0, 180, 0]
+    },
+    "animations": [ // `copy` will select a random animation from this list. `duet` must refer to these animations from `roles`
+      {
+        "path": "dance_groove_intro",
+        "speed": 2.08333333333
+      },
+      {
+        "path": "dance_groove_intro2", // the name of the animation in BlockBench
+        "speed": 2.08333333333, // a speed multiplier for the animation
+        "sync": true, // if set to true, it will attempt to sync up this animation across all players, but may cut off the beginning while the pings load. false will simply play the animation as soon as possible
+        "parts": { // a part map for remapping any parts
+          "root2": "root", // this will remap a part named `root2` in BlockBench to a part named `root` in-game
+          "Head2": "Head",
+          "Body2": "Body",
+          "LeftArm2": "LeftArm",
+          "RightArm2": "RightArm",
+          "LeftLeg2": "LeftLeg",
+          "RightLeg2": "RightLeg"
+        }
+      },
+      {
+        "path": "dance_groove",
+        "speed": 2.08333333333
+      },
+      {
+        "path": "dance_groove2",
+        "speed": 2.08333333333
+      }
+    ]
+  }
+]
+```
+
 --]]
 
 if not host:isHost() then return end

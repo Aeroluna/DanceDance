@@ -1,10 +1,10 @@
-local anim_root = models.model.anim_root
+local anim_root = models.model.dancedance_root
 local root = anim_root.root
 
 return {
   -- the rootiest of roots. this is the part that gets moved/locked for duet animations
   ---@type ModelPart
-  root = models.model.anim_root,
+  root = anim_root,
 
   -- a map of part names in the animations to your actual modelparts
   parts = {
