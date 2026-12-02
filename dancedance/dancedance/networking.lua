@@ -33,6 +33,7 @@ local current_join_type
 local current_animations
 
 ---@class Role
+---@field name string
 ---@field intros integer[]
 ---@field animations integer[]
 

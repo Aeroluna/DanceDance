@@ -22,8 +22,9 @@ local config = require("./config")
 ---@field parts {[string]: string}
 
 ---@class ManifestRole
----@class intros integer[]
----@class animations integer[]
+---@field name string
+---@field intros integer[]
+---@field animations integer[]
 
 ---@class ManifestOffset
 ---@field position number[]
