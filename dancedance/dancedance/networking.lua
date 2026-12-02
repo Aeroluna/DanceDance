@@ -107,7 +107,7 @@ function vars.join(uuid, time)
     current_join_type = "closed"
     local local_index = random_from_list(current_roles[current_role_index].animations)
     --this could have more complicated logic, but for now just assume there are only 2 roles and get whatever index isnt taken
-    local remote_role_index = (3 - current_role_index)
+    local remote_role_index = #current_roles == 1 and 1 or (3 - current_role_index)
     local remote_index = random_from_list(current_roles[remote_role_index].animations)
     local matrix = config.root:partToWorldMatrix()
     animator:start(time)
@@ -138,7 +138,6 @@ avatar:store("dancedance", vars)
 ---@field offset Offset?
 
 pingpp.register("dancedance_start", function(byteArray)
-  if host:isHost() then return end -- host does not use this ping
   ---@type PingStart
   local data = parseJson(string.char(table.unpack(byteArray)))
   local name = data.name
@@ -170,8 +169,6 @@ end, false, false)
 ---@field data string[]
 
 pingpp.register("dancedance_data", function(byteArray)
-  if host:isHost() then return end -- host does not use this ping
-
   --save animation to cache
   ---@type PingData
   local data = parseJson(string.char(table.unpack(byteArray)))
@@ -187,7 +184,6 @@ pingpp.register("dancedance_data", function(byteArray)
 end, true, true)
 
 pingpp.register("dancedance_stop", function(_)
-  if host:isHost() then return end -- host does not use this ping
   animator:stop()
 end, false, false)
 
@@ -275,15 +271,16 @@ function api:playAnim(name, role, callback)
   local data = api:readLocalData()[name]
   local dances = data.animations
   local index
-  local animation
 
+  local role_index
+  local roles
   if data.type == "duo" then
     --duo types need to play an intro until a remote joins
     local picked_role_index = role or random_int(#data.roles)
     local picked_role = data.roles[picked_role_index]
     index = random_from_list(picked_role.intros)
-    current_role_index = picked_role_index
-    current_roles = data.roles
+    role_index = picked_role_index
+    roles = data.roles
     if data.offset then
       offset.position = list_to_vec(data.offset.position)
       offset.rotation = list_to_vec(data.offset.rotation)
@@ -292,12 +289,12 @@ function api:playAnim(name, role, callback)
       offset.rotation = nil
     end
   else
-    current_role_index = nil
-    current_roles = nil
+    role_index = nil
+    roles = nil
     index = random_int(#dances)
   end
 
-  animation = setAnimation(name, index, dances)
+  animator:startLoadingIcon()
 
   local start_time = world.getTime()
   local start = toJson({
@@ -305,14 +302,11 @@ function api:playAnim(name, role, callback)
     index = index,
     start_time = start_time,
     type = data.type,
-    local_role = current_role_index,
-    roles = current_roles,
+    local_role = role_index,
+    roles = roles,
     offset = data.offset,
   })
   pingpp.send("dancedance_start", { string.byte(start, 1, -1) }, 1, 7)
-  animator:start(start_time)
-  current_start_time = start_time
-  current_join_type = data.type
 
   local out = toJson({
     name = name,
@@ -320,8 +314,6 @@ function api:playAnim(name, role, callback)
     data = dances,
   })
   pingpp.send("dancedance_data", { string.byte(out, 1, -1) }, 1, 7)
-  animator:play(animation)
-  current_animations = dance_animations[name]
   animator:setCallback(callback)
 end
 

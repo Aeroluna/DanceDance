@@ -147,6 +147,10 @@ local function render(delta)
   end
 end
 
+function api:startLoadingIcon()
+  createLoadingIcon()
+end
+
 --this should always be called before play
 ---@param time integer
 function api:start(time)
