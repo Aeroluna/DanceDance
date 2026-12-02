@@ -112,7 +112,7 @@ function vars.join(uuid, time)
       animations = current_animations,
       index = index,
     }
-  elseif current_type == "duo" then
+  elseif current_type == "duet" then
     current_start_time = time
     current_type = "closed"
     local local_index = random_from_list(current_roles[current_role_index].animations)
@@ -136,7 +136,7 @@ function vars.join(uuid, time)
 end
 
 function vars.getJoinInfo()
-  local joinable = (current_type == "copy" or current_type == "duo") and animator:getPlaying()
+  local joinable = (current_type == "copy" or current_type == "duet") and animator:getPlaying()
   return joinable, joinable and current_uuid
 end
 
@@ -312,8 +312,8 @@ function api:playAnim(name, role, callback)
 
   local role_index
   local roles
-  if data.type == "duo" then
-    -- duo types need to play an intro until a remote joins
+  if data.type == "duet" then
+    -- duet types need to play an intro until a remote joins
     local picked_role_index = role or random_int(#data.roles)
     local picked_role = data.roles[picked_role_index]
     index = random_from_list(picked_role.intros)
