@@ -1,5 +1,5 @@
 --[[
-	THIS VERSION IS STRIPPED
+	THIS VERSION IS STRIPPED AND CANNOT BE USED FOR COMPRESSION
 
 	-------------------------------
 	---       INFORMATION       ---

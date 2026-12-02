@@ -49,6 +49,7 @@ end)
 ---@field part ModelPart
 ---@field dispose function
 
+-- creates a part with text in world space that tracks on to eligible players
 ---@param entity Entity
 ---@return JoinText
 function JoinText(entity)
