@@ -33,8 +33,11 @@ local dance_animations = {}
 local current_name
 local current_index
 
+-- used by join_text to check if already doing this dance
+local current_uuid
+
 local current_start_time
-local current_join_type
+local current_type
 local current_animations
 
 ---@class Role
@@ -82,8 +85,9 @@ end
 local vars = {}
 
 ---@class State
+---@field uuid integer
 ---@field start_time number
----@field join_type string
+---@field type string
 ---@field animations DataAnimation[]
 ---@field index integer
 ---@field local_role integer?
@@ -99,17 +103,18 @@ function vars.join(uuid, time)
   if not animator:getPlaying() then return end
 
   math.randomseed(time)
-  if current_join_type == "copy" then
+  if current_type == "copy" then
     local index = random_int(#current_animations)
     return {
+      uuid = current_uuid,
       start_time = current_start_time,
-      join_type = current_join_type,
+      type = current_type,
       animations = current_animations,
       index = index,
     }
-  elseif current_join_type == "duo" then
+  elseif current_type == "duo" then
     current_start_time = time
-    current_join_type = "closed"
+    current_type = "closed"
     local local_index = random_from_list(current_roles[current_role_index].animations)
     -- this could have more complicated logic, but for now just assume there are only 2 roles and get whatever index isnt taken
     local remote_role_index = #current_roles == 1 and 1 or (3 - current_role_index)
@@ -119,8 +124,9 @@ function vars.join(uuid, time)
     animator:track(matrix)
     animator:play(current_animations[local_index])
     return {
+      uuid = current_uuid,
       start_time = current_start_time,
-      join_type = current_join_type,
+      type = current_type,
       animations = current_animations,
       index = remote_index,
       matrix = matrix,
@@ -129,11 +135,17 @@ function vars.join(uuid, time)
   end
 end
 
+function vars.getJoinInfo()
+  local joinable = (current_type == "copy" or current_type == "duo") and animator:getPlaying()
+  return joinable, joinable and current_uuid
+end
+
 avatar:store("dancedance", vars)
 
 -- these three pings are used for animating the local character
 
 ---@class PingStart
+---@field uuid integer
 ---@field name string
 ---@field index integer
 ---@field start_time integer
@@ -149,10 +161,11 @@ pingpp.register("dancedance_start", function(byteArray)
   local index = data.index
   local start_time = data.start_time
   if not host:isHost() then animator:start(start_time) end
+  current_uuid = data.uuid
   current_start_time = start_time
   current_name = name
   current_index = index
-  current_join_type = data.type
+  current_type = data.type
   current_role_index = data.local_role
   current_roles = data.roles
   if data.offset then
@@ -190,7 +203,7 @@ pingpp.register("dancedance_data", function(byteArray)
   end
 end, true, true)
 
-pingpp.register("dancedance_stop", function(_)
+pingpp.register("dancedance_stop", function()
   current_name = nil
   current_index = nil
   animator:stop()
@@ -205,9 +218,10 @@ pingpp.register("dancedance_join", function(byteArray)
     ---@type boolean, State
     local ok, res = pcall(target_vars.join, avatar:getUUID(), input.time)
     vars.target = nil
-    if ok and res and res.start_time and res.join_type and res.animations and res.index then
+    if ok and res and res.uuid and res.start_time and res.type and res.animations and res.index then
+      current_uuid = res.uuid
       current_start_time = res.start_time
-      current_join_type = res.join_type
+      current_type = res.type
       current_animations = res.animations
       current_role_index = res.local_role
       current_roles = res.roles
@@ -226,6 +240,7 @@ local api = {}
 if not host:isHost() then return api end
 
 ---@class DanceData
+---@field uuid integer
 ---@field name string
 ---@field type string
 ---@field roles Role[]?
@@ -262,7 +277,9 @@ function api:readLocalData()
         read_buffer:close()
         read_stream:close()
 
-        dance_data[name] = parseJson(input)
+        local json = parseJson(input)
+        json.uuid = client:generateUUID()
+        dance_data[name] = json
       else
         print("Failed to open read stream:", read_stream)
       end
@@ -307,6 +324,7 @@ function api:playAnim(name, role, callback)
 
   local start_time = world.getTime()
   local start = toJson({
+    uuid = data.uuid,
     name = name,
     index = index,
     start_time = start_time,
@@ -339,6 +357,11 @@ function api:joinPlayer(uuid)
     time = world.getTime(),
   })
   pingpp.send("dancedance_join", { string.byte(out, 1, -1) }, 1, 7)
+end
+
+---@return integer
+function api:getCurrentUuid()
+  return current_uuid
 end
 
 return api

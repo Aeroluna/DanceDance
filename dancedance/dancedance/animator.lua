@@ -75,9 +75,12 @@ local loading_icon
 
 local function createLoadingIcon()
   if not loading_icon then
-    loading_icon = models:newPart("", "Head"):setPos(vec(0, 45, 0))
-    loading_icon:newPart("", "Camera"):newText(""):text(":loading:")
-        :alignment("CENTER"):setOutline(true)
+    loading_icon = models:newPart("", "Head"):setPos(vec(0, player:getBoundingBox().y * 16 + 20, 0))
+    loading_icon:newPart("", "Camera")
+        :newText("")
+        :text(":loading:")
+        :alignment("CENTER")
+        :setOutline(true)
   end
 end
 
