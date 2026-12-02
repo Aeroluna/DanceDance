@@ -1,6 +1,14 @@
 --[[
 This file is for encoding .bbmodel files into compressed .json files
 Clients definitely should not have this and unless you are making animations, you shouldnt have it either
+
+Example usage:
+```
+  local encode_key = keybinds:newKeybind("Encode", "key.keyboard.keypad.1")
+  encode_key:setOnPress(function()
+    encoder:encode()
+  end)
+```
 --]]
 
 if not host:isHost() then return end
