@@ -108,7 +108,7 @@ function api:createAction()
     page:newAction():hoverColor(0, 0, 0)
   end
 
-  return action_wheel:newAction():title("Animations"):item("armor_stand"):onLeftClick(function()
+  return action_wheel:newAction():title("Dances"):item("armor_stand"):onLeftClick(function()
     old_wheel.page = action_wheel:getCurrentPage()
     old_wheel.right = action_wheel.rightClick
     action_wheel.rightClick = back

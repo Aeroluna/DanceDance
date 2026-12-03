@@ -1,3 +1,8 @@
+--[[
+=== DanceDance v1.0 ===
+Github: https://github.com/Aeroluna/DanceDance
+]]
+
 local anim_root = models.model.dancedance_root
 local root = anim_root.root
 
