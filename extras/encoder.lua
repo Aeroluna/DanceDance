@@ -75,7 +75,7 @@ The `.json` file should be structured as following:
 
 if not host:isHost() then return end
 
-local zlib = require("../libs/zlib")
+local lualzw = require("../libs/lualzw")
 local config = require("./config")
 
 ---@class Manifest
@@ -274,7 +274,7 @@ function api:encode()
               sync = sync,
               keyframes = animators,
             })
-            result = zlib.Deflate.Compress(result)
+            result = lualzw.compress(result)
             table.insert(encoded_animations, toBase64(result))
           end
         end

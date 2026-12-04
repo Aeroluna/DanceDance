@@ -1,4 +1,4 @@
-local zlib = require("../libs/zlib")
+local lualzw = require("../libs/lualzw")
 
 ---@param string string
 ---@return string
@@ -210,7 +210,7 @@ end
 ---@return DataAnimation
 function DataAnimation(raw)
   local result = parseBase64(raw)
-  result = zlib.Deflate.Decompress(result)
+  result = lualzw.decompress(result)
   ---@type SerializedAnimation
   local serialized_animation = parseJson(result)
 

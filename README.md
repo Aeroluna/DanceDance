@@ -11,7 +11,6 @@ Dance with your friends!
 
 ## Credits
 
- - [zlib](https://safeteewow.github.io/LibDeflate/source/LibDeflate.lua.html) (heavily modified)
  - [ping++ by NotAModerator](https://github.com/NotAModerator/pingpp/tree/main) (slightly modified)
 
 ## Installation
@@ -50,6 +49,6 @@ Animations are loaded from `.json` files in the `data/DanceDance` directory by d
 
 ## Creating Animations
 
-By default, the encoder is left out of the main folder and zlib is heavily stripped to save on file space. When building animations, move `extras/encoder.lua` to `dancedance/encoder.lua` and the unmodified `extras/zlib.lua` to `libs/zlib.lua`.
+By default, the encoder is left out of the main folder to save on file space. When building animations, move `extras/encoder.lua` to `dancedance/encoder.lua`.
 
 See `encoder.lua` for further instructions. Just as a warning, Bezier interpolation takes a lot of render instructions!
