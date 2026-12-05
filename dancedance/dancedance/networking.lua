@@ -1,4 +1,4 @@
-local pingpp = require("../libs/pingpp")
+local pong = require("../libs/pong")
 local animator = require("./animator")
 local config = require("./config")
 
@@ -141,27 +141,6 @@ avatar:store("dancedance", vars)
 
 -- these three pings are used for animating the local character
 
----@param byte_array integer[]
----@return any
-local function parse(byte_array)
-  return parseJson(string.char(table.unpack(byte_array)))
-end
-
----@param id string
----@param byte_array integer[]
----@return any
-local function safeParse(id, byte_array)
-  local ok, res = pcall(parse, byte_array)
-  if ok then
-    return res
-  else
-    -- im not sure why, but sometimes the data received can get mangled
-    -- in that case, purge the pingpp cache for this callback
-    pingpp:clearCache(id, byte_array)
-    return nil
-  end
-end
-
 ---@class PingStart
 ---@field uuid integer
 ---@field index integer
@@ -171,71 +150,66 @@ end
 ---@field roles Role[]?
 ---@field offset Offset?
 
-pingpp.register("dancedance_start", function(byteArray)
+pong.subscribe("dancedance_start", function(data_table)
   ---@type PingStart
-  local data = safeParse("dancedance_data", byteArray)
-  if data then
-    local index = data.index
-    local start_time = data.start_time
-    if not host:isHost() then animator:start(start_time) end
-    current_uuid = data.uuid
-    current_start_time = start_time
-    current_index = index
-    current_type = data.type
-    current_role_index = data.local_role
-    current_roles = data.roles
-    if data.offset then
-      offset.position = list_to_vec(data.offset.position)
-      offset.rotation = list_to_vec(data.offset.rotation)
-    else
-      offset.position = nil
-      offset.rotation = nil
-    end
-
-    -- load dance from cache if available
-    if dance_animations[current_uuid] and dance_animations[current_uuid][index] then
-      animator:play(dance_animations[current_uuid][index])
-      current_animations = dance_animations[current_uuid]
-    end
+  local ping_start = data_table
+  local index = ping_start.index
+  local start_time = ping_start.start_time
+  if not host:isHost() then animator:start(start_time) end
+  current_uuid = ping_start.uuid
+  current_start_time = start_time
+  current_index = index
+  current_type = ping_start.type
+  current_role_index = ping_start.local_role
+  current_roles = ping_start.roles
+  if ping_start.offset then
+    offset.position = list_to_vec(ping_start.offset.position)
+    offset.rotation = list_to_vec(ping_start.offset.rotation)
+  else
+    offset.position = nil
+    offset.rotation = nil
   end
-end, true, false) -- this ping could be large enough to require chunking
+
+  -- load dance from cache if available
+  if dance_animations[current_uuid] and dance_animations[current_uuid][index] then
+    animator:play(dance_animations[current_uuid][index])
+    current_animations = dance_animations[current_uuid]
+  end
+end) -- this ping could be large enough to require chunking
 
 ---@class PingData
 ---@field uuid integer
 ---@field index integer
 ---@field data string[]
 
-pingpp.register("dancedance_data", function(byteArray)
+pong.subscribe("dancedance_data", function(data_table)
   -- save animation to cache
   ---@type PingData
-  local data = safeParse("dancedance_data", byteArray)
-  if data then
-    local uuid = data.uuid
-    local index = data.index
-    local animation = setAnimation(uuid, index, data.data)
+  local ping_data = data_table
+  local uuid = ping_data.uuid
+  local index = ping_data.index
+  local animation = setAnimation(uuid, index, ping_data.data)
 
-    -- attempt to play animation if animator has already started
-    if animator:getStarted() and uuid == current_uuid and index == current_index then
-      animator:play(animation)
-      current_animations = dance_animations[uuid]
-    end
+  -- attempt to play animation if animator has already started
+  if animator:getStarted() and uuid == current_uuid and index == current_index then
+    animator:play(animation)
+    current_animations = dance_animations[uuid]
   end
-end, true, true)
+end)
 
-pingpp.register("dancedance_stop", function()
+pong.subscribe("dancedance_stop", function()
   current_uuid = nil
   current_index = nil
   animator:stop()
-end, false, false)
+end)
 
 -- this ping is used for local joining remote
-pingpp.register("dancedance_join", function(byteArray)
-  local input = parseJson(string.char(table.unpack(byteArray)))
-  local target_vars = world.avatarVars()[input.uuid].dancedance
+pong.subscribe("dancedance_join", function(data_table)
+  local target_vars = world.avatarVars()[data_table.uuid].dancedance
   if target_vars and target_vars.join then
-    vars.target = input.uuid
+    vars.target = data_table.uuid
     ---@type boolean, State
-    local ok, res = pcall(target_vars.join, avatar:getUUID(), input.time)
+    local ok, res = pcall(target_vars.join, avatar:getUUID(), data_table.time)
     vars.target = nil
     if ok and res and res.uuid and res.start_time and res.type and res.animations and res.index then
       current_uuid = res.uuid
@@ -251,7 +225,7 @@ pingpp.register("dancedance_join", function(byteArray)
       animator:play(current_animations[res.index])
     end
   end
-end, false, false)
+end)
 
 ---@class NetworkingApi
 local api = {}
@@ -342,7 +316,7 @@ function api:playAnim(name, role, callback)
   animator:startLoadingIcon()
 
   local start_time = world.getTime()
-  local start = toJson({
+  local start = {
     uuid = data.uuid,
     index = index,
     start_time = start_time,
@@ -350,31 +324,31 @@ function api:playAnim(name, role, callback)
     local_role = role_index,
     roles = roles,
     offset = data.offset,
-  })
-  pingpp.send("dancedance_start", { string.byte(start, 1, -1) }, 1, 7)
+  }
+  pong.invokeTable("dancedance_start", start)
   animator:start(start_time)
 
-  local out = toJson({
+  local out = {
     uuid = data.uuid,
     index = index,
     data = dances,
-  })
-  pingpp.send("dancedance_data", { string.byte(out, 1, -1) }, 2, 7)
+  }
+  pong.invokeTable("dancedance_data", out)
   animator:setCallback(callback)
 end
 
 function api:stopAnim()
   animator:stop()
-  pingpp.send("dancedance_stop", { 0 }, 1, 7)
+  pong.invoke("dancedance_stop")
 end
 
 ---@param uuid string
 function api:joinPlayer(uuid)
-  local out = toJson({
+  local out = {
     uuid = uuid,
     time = world.getTime(),
-  })
-  pingpp.send("dancedance_join", { string.byte(out, 1, -1) }, 1, 7)
+  }
+  pong.invokeTable("dancedance_join", out)
 end
 
 ---@return integer

@@ -9,10 +9,6 @@ Dance with your friends!
  - Sharing animations between players (only one person needs the animation for everyone to join)
  - An action wheel for selecting animations
 
-## Credits
-
- - [ping++ by NotAModerator](https://github.com/NotAModerator/pingpp/tree/main) (slightly modified)
-
 ## Installation
 
 All config is set in `dancedance/config.lua`
