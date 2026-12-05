@@ -1,8 +1,11 @@
 -- kinda copied from animation mirror by Tameno
 if not host:isHost() then return end
 
+---@type NetworkingApi
 local networking = require("./networking")
+---@type AnimatorApi
 local animator = require("./animator")
+---@type Config
 local config = require("./config")
 
 local players = world.getPlayers()
@@ -44,11 +47,6 @@ events.TICK:register(function()
   end
 end)
 
----@class JoinText
----@field entity Entity
----@field part ModelPart
----@field dispose function
-
 -- creates a part with text in world space that tracks on to eligible players
 ---@param entity Entity
 ---@return JoinText
@@ -62,20 +60,21 @@ function JoinText(entity)
       :setOutline(true)
 
   ---@param delta number
-  local render = function(delta)
+  local function render(delta)
     part:setPos(entity:getPos(delta) * 16 + vec(0, entity:getBoundingBox().y * 16 + 20, 0))
   end
 
   events.WORLD_RENDER:register(render)
 
-  local dispose = function()
+  ---@class JoinText
+  local join_text = {}
+
+  function join_text:dispose()
     events.WORLD_RENDER:remove(render)
     part:remove()
   end
 
-  return {
-    dispose = dispose,
-  }
+  return join_text
 end
 
 local function pick_player()

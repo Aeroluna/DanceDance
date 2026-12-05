@@ -1,3 +1,4 @@
+---@type Config
 local config = require("./config")
 
 ---@class AnimatorApi
@@ -94,7 +95,7 @@ end
 ---@param anim DataAnimation
 ---@param time number
 ---@return boolean success
-local animate = function(anim, time)
+local function animate(anim, time)
   time = time * anim.speed
   if anim.loop == "loop" then
     time = time % anim.length
@@ -121,7 +122,7 @@ end
 
 ---@param anim DataAnimation
 ---@param state boolean
-local overrideParts = function(anim, state)
+local function overrideParts(anim, state)
   local original_parent_types = anim.original_parent_types
   for part_name, _ in pairs(anim.animators) do
     local model_part = config.parts[part_name]

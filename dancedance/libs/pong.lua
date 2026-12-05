@@ -1,4 +1,4 @@
----@class Pong
+---@class PongApi
 local api = {}
 
 ---@type integer[]
@@ -193,7 +193,7 @@ end)
 local function resetLastPing()
   if last_sent_ping then
     last_sent_ping.index = nil
-    ping_count = 9999
+    ping_count = ping_cap
     tick = -ping_reset_interval
 
     for i, value in ipairs(queue) do

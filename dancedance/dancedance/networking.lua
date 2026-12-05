@@ -1,5 +1,8 @@
+---@type PongApi
 local pong = require("../libs/pong")
+---@type AnimatorApi
 local animator = require("./animator")
+---@type Config
 local config = require("./config")
 
 ---@param max any
@@ -77,8 +80,6 @@ end
 
 ---@class DanceDanceExternalVars
 ---@field target string?
-
----@type DanceDanceExternalVars
 local vars = {}
 
 ---@class State

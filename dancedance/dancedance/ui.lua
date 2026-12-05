@@ -1,6 +1,8 @@
 if not host:isHost() then return {} end
 
+---@type AnimatorApi
 local animator = require("./animator")
+---@type NetworkingApi
 local networking = require("./networking")
 
 local last_action
@@ -58,7 +60,7 @@ function api:createAction()
         names[i] = value.name or i
       end
 
-      local update = function()
+      local function update()
         action:setTitle(getScrollTitle(selection.selected, selection.hovered, names, dance.name))
       end
 
@@ -75,7 +77,7 @@ function api:createAction()
       action:setTitle(dance.name)
     end
 
-    local callback = function()
+    local function callback()
       action:setToggled(false)
       if selected[action] then
         selected[action].selected = nil
