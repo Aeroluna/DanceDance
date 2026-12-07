@@ -98,7 +98,7 @@ local vars = {}
 ---@return State?
 function vars.join(uuid, time)
   if world.avatarVars()[uuid].dancedance.target ~= avatar:getUUID() then return end
-  if not animator:getPlaying() then return end
+  if not animator.getPlaying() then return end
 
   math.randomseed(time)
   if current_type == "copy" then
@@ -118,9 +118,9 @@ function vars.join(uuid, time)
     local remote_role_index = #current_roles == 1 and 1 or (3 - current_role_index)
     local remote_index = random_from_list(current_roles[remote_role_index].animations)
     local matrix = config.root:partToWorldMatrix()
-    animator:start(time)
-    animator:track(matrix)
-    animator:play(current_animations[local_index])
+    animator.start(time)
+    animator.track(matrix)
+    animator.play(current_animations[local_index])
     return {
       uuid = current_uuid,
       start_time = current_start_time,
@@ -134,7 +134,7 @@ function vars.join(uuid, time)
 end
 
 function vars.getJoinInfo()
-  local joinable = (current_type == "copy" or current_type == "duet") and animator:getPlaying()
+  local joinable = (current_type == "copy" or current_type == "duet") and animator.getPlaying()
   return joinable, joinable and current_uuid
 end
 
@@ -156,7 +156,7 @@ pong.subscribe("dancedance_start", function(data_table)
   local ping_start = data_table
   local index = ping_start.index
   local start_time = ping_start.start_time
-  if not host:isHost() then animator:start(start_time) end
+  if not host:isHost() then animator.start(start_time) end
   current_uuid = ping_start.uuid
   current_start_time = start_time
   current_index = index
@@ -173,7 +173,7 @@ pong.subscribe("dancedance_start", function(data_table)
 
   -- load dance from cache if available
   if dance_animations[current_uuid] and dance_animations[current_uuid][index] then
-    animator:play(dance_animations[current_uuid][index])
+    animator.play(dance_animations[current_uuid][index])
     current_animations = dance_animations[current_uuid]
   end
 end) -- this ping could be large enough to require chunking
@@ -192,8 +192,8 @@ pong.subscribe("dancedance_data", function(data_table)
   local animation = setAnimation(uuid, index, ping_data.data)
 
   -- attempt to play animation if animator has already started
-  if animator:getStarted() and uuid == current_uuid and index == current_index then
-    animator:play(animation)
+  if animator.getStarted() and uuid == current_uuid and index == current_index then
+    animator.play(animation)
     current_animations = dance_animations[uuid]
   end
 end)
@@ -201,7 +201,7 @@ end)
 pong.subscribe("dancedance_stop", function()
   current_uuid = nil
   current_index = nil
-  animator:stop()
+  animator.stop()
 end)
 
 -- this ping is used for local joining remote
@@ -219,11 +219,11 @@ pong.subscribe("dancedance_join", function(data_table)
       current_animations = res.animations
       current_role_index = res.local_role
       current_roles = res.roles
-      animator:start(res.start_time)
+      animator.start(res.start_time)
       if res.matrix and res.offset then
-        animator:track(res.matrix, res.offset.position, res.offset.rotation)
+        animator.track(res.matrix, res.offset.position, res.offset.rotation)
       end
-      animator:play(current_animations[res.index])
+      animator.play(current_animations[res.index])
     end
   end
 end)
@@ -246,7 +246,7 @@ local dance_data
 
 -- reads data from local data folder
 ---@return {[string]: DanceData}
-function api:readLocalData()
+function api.readLocalData()
   if dance_data then
     return dance_data
   end
@@ -287,8 +287,8 @@ end
 ---@param name string
 ---@param role integer? index of role we want to use
 ---@param callback function host-only callback when animation finishes
-function api:playAnim(name, role, callback)
-  local data = api:readLocalData()[name]
+function api.playAnim(name, role, callback)
+  local data = api.readLocalData()[name]
   local dances = data.animations
   local index
 
@@ -314,7 +314,7 @@ function api:playAnim(name, role, callback)
     index = random_int(#dances)
   end
 
-  animator:startLoadingIcon()
+  animator.startLoadingIcon()
 
   local start_time = world.getTime()
   local start = {
@@ -326,8 +326,8 @@ function api:playAnim(name, role, callback)
     roles = roles,
     offset = data.offset,
   }
-  pong.invokeTable("dancedance_start", start)
-  animator:start(start_time)
+  pong.invokeTable("dancedance_start", start, 1)
+  animator.start(start_time)
 
   local out = {
     uuid = data.uuid,
@@ -335,16 +335,16 @@ function api:playAnim(name, role, callback)
     data = dances,
   }
   pong.invokeTable("dancedance_data", out)
-  animator:setCallback(callback)
+  animator.setCallback(callback)
 end
 
-function api:stopAnim()
-  animator:stop()
-  pong.invoke("dancedance_stop")
+function api.stopAnim()
+  animator.stop()
+  pong.invoke("dancedance_stop", 1)
 end
 
 ---@param uuid string
-function api:joinPlayer(uuid)
+function api.joinPlayer(uuid)
   local out = {
     uuid = uuid,
     time = world.getTime(),
@@ -353,7 +353,7 @@ function api:joinPlayer(uuid)
 end
 
 ---@return integer
-function api:getCurrentUuid()
+function api.getCurrentUuid()
   return current_uuid
 end
 

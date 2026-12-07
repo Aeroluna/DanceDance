@@ -180,7 +180,7 @@ end
 ---@class EncoderApi
 local api = {}
 
-function api:encode()
+function api.encode()
   local target_dir = config.directory
   local encode_dir = target_dir .. "/encode"
   if not file:exists(encode_dir) then

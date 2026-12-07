@@ -97,12 +97,12 @@ local function pick_player()
 end
 
 config.join_keybind:setOnPress(function()
-  if animator:getPlaying() then
-    networking:stopAnim()
+  if animator.getPlaying() then
+    networking.stopAnim()
   else
     local target = pick_player()
     if target then
-      networking:joinPlayer(target)
+      networking.joinPlayer(target)
     end
   end
 end)

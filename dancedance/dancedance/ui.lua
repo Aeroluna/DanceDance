@@ -30,9 +30,9 @@ local selected = {}
 ---@class UI
 local api = {}
 
-function api:createAction()
+function api.createAction()
   ---@type {[string]: DanceData}
-  local dances = networking:readLocalData()
+  local dances = networking.readLocalData()
 
   local page = action_wheel:newPage()
 
@@ -86,16 +86,16 @@ function api:createAction()
     end
 
     action:setOnLeftClick(function()
-      if animator:getStarted() and last_action == action then
-        networking:stopAnim()
+      if animator.getStarted() and last_action == action then
+        networking.stopAnim()
       else
         if selected[action] then
           local selected_index = selected[action].hovered
           selected[action].selected = selected_index
           selected[action].update()
-          networking:playAnim(name, selected_index, callback)
+          networking.playAnim(name, selected_index, callback)
         else
-          networking:playAnim(name, 1, callback)
+          networking.playAnim(name, 1, callback)
         end
 
         action:setToggled(true)

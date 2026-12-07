@@ -152,19 +152,19 @@ end
 local function render(delta)
   local time = (world.getTime(delta) - start_time) / 20
   if not animate(playing_animation, time) then
-    api:stop()
+    api.stop()
   end
 end
 
-function api:startLoadingIcon()
+function api.startLoadingIcon()
   createLoadingIcon()
 end
 
 -- this should always be called before play
 ---@param time integer
-function api:start(time)
+function api.start(time)
   if started then
-    api:stop()
+    api.stop()
   end
 
   started = true
@@ -175,7 +175,7 @@ end
 ---@param matrix Matrix4
 ---@param posOffset Vector3?
 ---@param rotOffset Vector3?
-function api:track(matrix, posOffset, rotOffset)
+function api.track(matrix, posOffset, rotOffset)
   config.root:setParentType("World")
   ---@type ModelPart
   local root = config.root
@@ -195,7 +195,7 @@ end
 
 -- start should always be called before this
 ---@param animation DataAnimation
-function api:play(animation)
+function api.play(animation)
   destroyLoadingIcon()
   if not playing then
     playing = true
@@ -214,7 +214,7 @@ function api:play(animation)
   end
 end
 
-function api:stop()
+function api.stop()
   destroyLoadingIcon()
   started = false
   if playing then
@@ -236,17 +236,17 @@ function api:stop()
 end
 
 ---@return boolean
-function api:getPlaying()
+function api.getPlaying()
   return playing
 end
 
 ---@return boolean
-function api:getStarted()
+function api.getStarted()
   return started
 end
 
 ---@param callback function
-function api:setCallback(callback)
+function api.setCallback(callback)
   playing_callback = callback
 end
 
