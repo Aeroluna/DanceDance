@@ -24,6 +24,11 @@ local function list_to_vec(list)
   return vec(list[1], list[2], list[3])
 end
 
+---@param progress number
+local function progress_text(progress)
+  return math.floor(progress * 100) .. "%"
+end
+
 -- all the received data
 -- for hosts this is loaded from data
 -- for clients this is received from pings
@@ -76,6 +81,43 @@ local function setAnimation(uuid, index, data)
   end
 
   return animations[index]
+end
+
+---@class LoadingIcon
+---@field part ModelPart
+---@field text TextTask
+
+---@type LoadingIcon
+local loading_icon
+
+local function createLoadingIcon()
+  if not loading_icon then
+    local part = models:newPart("", "Head"):setPos(vec(0, player:getBoundingBox().y * 16 + 20, 0))
+    local text = part:newPart("", "Camera")
+        :newText("")
+        :text(":loading: 0%")
+        :alignment("CENTER")
+        :setScale(vec(0.75, 0.75, 0.75))
+        :setOutline(true)
+    loading_icon = {
+      part = part,
+      text = text,
+    }
+  end
+end
+
+local function destroyLoadingIcon()
+  if loading_icon then
+    loading_icon.part:remove()
+    loading_icon = nil
+  end
+end
+
+---@param text string
+local function setLoadingIconText(text)
+  if loading_icon then
+    loading_icon.text:setText(":loading: " .. text)
+  end
 end
 
 ---@class DanceDanceExternalVars
@@ -173,8 +215,11 @@ pong.subscribe("dancedance_start", function(data_table)
 
   -- load dance from cache if available
   if dance_animations[current_uuid] and dance_animations[current_uuid][index] then
+    destroyLoadingIcon()
     animator.play(dance_animations[current_uuid][index])
     current_animations = dance_animations[current_uuid]
+  else
+    createLoadingIcon()
   end
 end) -- this ping could be large enough to require chunking
 
@@ -193,15 +238,19 @@ pong.subscribe("dancedance_data", function(data_table)
 
   -- attempt to play animation if animator has already started
   if animator.getStarted() and uuid == current_uuid and index == current_index then
+    destroyLoadingIcon()
     animator.play(animation)
     current_animations = dance_animations[uuid]
   end
+end, function(progress)
+  setLoadingIconText(progress_text(progress))
 end)
 
 pong.subscribe("dancedance_stop", function()
   current_uuid = nil
   current_index = nil
   animator.stop()
+  destroyLoadingIcon()
 end)
 
 -- this ping is used for local joining remote
@@ -314,7 +363,7 @@ function api.playAnim(name, role, callback)
     index = random_int(#dances)
   end
 
-  animator.startLoadingIcon()
+  createLoadingIcon()
 
   local start_time = world.getTime()
   local start = {
@@ -334,7 +383,12 @@ function api.playAnim(name, role, callback)
     index = index,
     data = dances,
   }
-  pong.invokeTable("dancedance_data", out)
+  pong.invokeTable("dancedance_data", out, nil, function(progress)
+    host:actionbar(toJson({
+      color = "#1ecafd",
+      text = data.name .. ": " .. progress_text(progress),
+    }))
+  end)
   animator.setCallback(callback)
 end
 

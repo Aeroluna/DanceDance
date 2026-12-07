@@ -8,5 +8,5 @@ if not host:isHost() then return end
 local ui = require("dancedance.ui")
 
 local page = action_wheel:newPage()
-page:setAction(-1, ui:createAction())
+page:setAction(-1, ui.createAction())
 action_wheel:setPage(page)

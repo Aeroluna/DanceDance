@@ -72,26 +72,6 @@ local function sillySetTransform(pos, rot)
   silly.setRot(rot.x, rot.y)
 end
 
-local loading_icon
-
-local function createLoadingIcon()
-  if not loading_icon then
-    loading_icon = models:newPart("", "Head"):setPos(vec(0, player:getBoundingBox().y * 16 + 20, 0))
-    loading_icon:newPart("", "Camera")
-        :newText("")
-        :text(":loading:")
-        :alignment("CENTER")
-        :setOutline(true)
-  end
-end
-
-local function destroyLoadingIcon()
-  if loading_icon then
-    loading_icon:remove()
-    loading_icon = nil
-  end
-end
-
 ---@param anim DataAnimation
 ---@param time number
 ---@return boolean success
@@ -156,10 +136,6 @@ local function render(delta)
   end
 end
 
-function api.startLoadingIcon()
-  createLoadingIcon()
-end
-
 -- this should always be called before play
 ---@param time integer
 function api.start(time)
@@ -169,7 +145,6 @@ function api.start(time)
 
   started = true
   synced_start_time = time
-  createLoadingIcon()
 end
 
 ---@param matrix Matrix4
@@ -196,7 +171,6 @@ end
 -- start should always be called before this
 ---@param animation DataAnimation
 function api.play(animation)
-  destroyLoadingIcon()
   if not playing then
     playing = true
     events.RENDER:register(render)
@@ -215,7 +189,6 @@ function api.play(animation)
 end
 
 function api.stop()
-  destroyLoadingIcon()
   started = false
   if playing then
     playing = false

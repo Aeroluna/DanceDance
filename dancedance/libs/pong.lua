@@ -5,7 +5,8 @@ local api = {}
 local ids = {}
 
 ---@class Callback
----@field handler function
+---@field handler fun()|fun(table)
+---@field progress_handler fun(number)?
 
 ---@type Callback[]
 local callbacks = {}
@@ -21,19 +22,22 @@ local received = {}
 local id_index = 0
 
 ---@param id string
----@param handler function
-function api.subscribe(id, handler)
+---@param handler fun()|fun(table)
+---@param progress_handler fun(integer)?
+function api.subscribe(id, handler, progress_handler)
   id_index = id_index + 1
   ids[id] = id_index
   callbacks[id_index] = {
     handler = handler,
+    progress_handler = progress_handler,
   }
 end
 
 ---@param id integer
 ---@param chunk string
+---@param progress number
 ---@param expected_size integer?
-function pings.sendTable(id, chunk, expected_size)
+function pings.sendTable(id, chunk, progress, expected_size)
   if expected_size then
     received[id] = {
       expected_size = expected_size,
@@ -51,6 +55,11 @@ function pings.sendTable(id, chunk, expected_size)
 
   table.insert(received_data.data, chunk)
 
+  local progress_handler = callbacks[id].progress_handler
+  if progress_handler then
+    progress_handler(progress)
+  end
+
   if received_data.found_size == received_data.expected_size then
     local full = table.concat(received_data.data)
     local ok, res = pcall(parseJson, full)
@@ -65,11 +74,22 @@ end
 
 ---@param id integer
 function pings.send(id)
+  local progress_handler = callbacks[id].progress_handler
+  if progress_handler then
+    progress_handler(1)
+  end
   callbacks[id].handler()
 end
 
 if not host:isHost() then return api end
 
+---@class QueuedPing
+---@field id integer
+---@field data string?
+---@field index integer?
+---@field progress_handler fun(number)?
+
+---@type QueuedPing[]
 local queue = {}
 
 -- ideally it would be 1024 bytes or 32 pings per 20 ticks, but despite the docs saying this is possible, that hits the ping too large warning consistently
@@ -112,16 +132,17 @@ local function sendPing()
     local send = queue[1]
 
     if send.data then
+      local total_data_size = #send.data
       -- fill up the ping to our current budget
-      local expected_size = integerByteCount(send.id) + 3 -- id + string length
+      local expected_size = integerByteCount(send.id) + 3 + 8 -- id + string length + progress
       local new_ping = false
       if not send.index then
         send.index = 1
         new_ping = true
-        expected_size = expected_size + integerByteCount(#send.data)
+        expected_size = expected_size + integerByteCount(total_data_size)
       end
 
-      local remaining_count = #send.data - send.index + 1
+      local remaining_count = total_data_size - send.index + 1
       local remaining_budget = ping_byte_cap - ping_byte_count - expected_size
 
       local byte_count = math.min(remaining_count, remaining_budget)
@@ -133,12 +154,15 @@ local function sendPing()
       local chunk = string.sub(send.data, send.index, send.index + byte_count - 1)
       send.index = send.index + byte_count
 
+      local progress = send.index / total_data_size
+      if send.progress_handler then send.progress_handler(progress) end
+
       last_sent_ping = send
       if new_ping then
         -- send the expected size with the first ping
-        pings.sendTable(send.id, chunk, #send.data)
+        pings.sendTable(send.id, chunk, progress, total_data_size)
       else
-        pings.sendTable(send.id, chunk)
+        pings.sendTable(send.id, chunk, progress)
       end
 
       ping_byte_count = ping_byte_count + expected_size
@@ -162,15 +186,19 @@ end
 
 ---@param id string
 ---@param data_table table
-function api.invokeTable(id, data_table, pos)
+---@param pos integer?
+---@param progress_handler fun(number)?
+function api.invokeTable(id, data_table, pos, progress_handler)
   table.insert(queue, pos or #queue + 1, {
     id = ids[id],
     data = toJson(data_table),
+    progress_handler = progress_handler,
   })
   sendPing()
 end
 
 ---@param id string
+---@param pos integer?
 function api.invoke(id, pos)
   table.insert(queue, pos or #queue + 1, {
     id = ids[id],
