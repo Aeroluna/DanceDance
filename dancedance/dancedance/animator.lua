@@ -72,6 +72,18 @@ local function sillySetTransform(pos, rot)
   silly.setRot(rot.x, rot.y)
 end
 
+---@class PartPosition
+---@field last_pos Vector3
+---@field pos Vector3
+---@field last_rot Vector3
+---@field rot Vector3
+
+---@type {[string]: PartPosition}
+local part_positions = {}
+for key, _ in pairs(config.parts) do
+  part_positions[key] = {}
+end
+
 ---@param anim DataAnimation
 ---@param time number
 ---@return boolean success
@@ -88,11 +100,14 @@ local function animate(anim, time)
     if channels then
       local pos_animator = channels.position
       local rot_animator = channels.rotation
+      local part_position = part_positions[key]
       if pos_animator then
-        part:setPos(pos_animator:interpolate(time))
+        part_position.last_pos = part_position.pos
+        part_position.pos = pos_animator:interpolate(time)
       end
       if rot_animator then
-        part:setRot(rot_animator:interpolate(time))
+        part_position.last_rot = part_position.rot
+        part_position.rot = rot_animator:interpolate(time)
       end
     end
   end
@@ -130,7 +145,19 @@ end
 
 ---@param delta number
 local function render(delta)
-  local time = (world.getTime(delta) - start_time) / 20
+  for key, value in pairs(config.parts) do
+    local part_position = part_positions[key]
+    if part_position.last_pos then
+      value:setPos(math.lerp(part_position.last_pos, part_position.pos, delta))
+    end
+    if part_position.last_rot then
+      value:setRot(math.lerp(part_position.last_rot, part_position.rot, delta))
+    end
+  end
+end
+
+local function updatePositions()
+  local time = (world.getTime() - start_time) / 20
   if not animate(playing_animation, time) then
     api.stop()
   end
@@ -174,6 +201,7 @@ function api.play(animation)
   if not playing then
     playing = true
     events.RENDER:register(render)
+    events.TICK:register(updatePositions)
   elseif playing_animation then
     overrideParts(playing_animation, false)
   end
@@ -193,6 +221,7 @@ function api.stop()
   if playing then
     playing = false
     events.RENDER:remove(render)
+    events.TICK:remove(updatePositions)
 
     if playing_animation then
       overrideParts(playing_animation, false)
