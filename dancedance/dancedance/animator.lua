@@ -1,3 +1,5 @@
+---@type DataAnimationApi
+local data_animation = require("./data_animation")
 ---@type Config
 local config = require("./config")
 
@@ -73,10 +75,10 @@ local function sillySetTransform(pos, rot)
 end
 
 ---@class PartPosition
----@field last_pos Vector3
----@field pos Vector3
----@field last_rot Vector3
----@field rot Vector3
+---@field last_pos Vector3?
+---@field pos Vector3?
+---@field last_rot Vector3?
+---@field rot Vector3?
 
 ---@type {[string]: PartPosition}
 local part_positions = {}
@@ -96,18 +98,18 @@ local function animate(anim, time)
   end
 
   for key, part in pairs(config.parts) do
-    local channels = anim.animators[key]
-    if channels then
-      local pos_animator = channels.position
-      local rot_animator = channels.rotation
+    local keyframes = anim.keyframes[key]
+    if keyframes then
+      local pos_keyframes = keyframes.position
+      local rot_keyframes = keyframes.rotation
       local part_position = part_positions[key]
-      if pos_animator then
+      if pos_keyframes then
         part_position.last_pos = part_position.pos
-        part_position.pos = pos_animator:interpolate(time)
+        part_position.pos = data_animation.interpolate(pos_keyframes, time)
       end
-      if rot_animator then
+      if rot_keyframes then
         part_position.last_rot = part_position.rot
-        part_position.rot = rot_animator:interpolate(time)
+        part_position.rot = data_animation.interpolate(rot_keyframes, time)
       end
     end
   end
@@ -115,11 +117,12 @@ local function animate(anim, time)
   return true
 end
 
+local original_parent_types = {}
+
 ---@param anim DataAnimation
 ---@param state boolean
 local function overrideParts(anim, state)
-  local original_parent_types = anim.original_parent_types
-  for part_name, _ in pairs(anim.animators) do
+  for part_name, _ in pairs(anim.keyframes) do
     local model_part = config.parts[part_name]
     if model_part then
       if not original_parent_types[part_name] then

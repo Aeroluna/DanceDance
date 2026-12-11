@@ -316,6 +316,141 @@ local function createCodec(options)
         return tconcat(result)
     end
 
+    local queue = {}
+    local current
+
+    local function queueDecompress(input, callback)
+        table.insert(queue, {
+            input = input,
+            callback = callback,
+        })
+    end
+
+    -- split decompression across multiple ticks to prevent overrun when below max permissions
+    events.TICK:register(function()
+        if not current then
+            if #queue > 0 then
+                current = table.remove(queue, 1)
+            else
+                return
+            end
+        end
+
+        if not current.index then
+            local decodeState, control, body = unwrap(current.input)
+            if not decodeState then
+                current.callback(nil, control)
+                current = nil
+                return
+            end
+
+            local basedictdecompress = decodeState.basedictdecompress
+            local dictBump = decodeState.dictBump
+            local dict = {}
+            local a, b = decodeState.firstNotSkipped, decodeState.secondNotSkipped
+            local dictCode
+            local codeCount = 0
+
+            local function bumpDictionary(value)
+                dict, a, b, dictCode = dictBump(dict, a, b)
+                dict[dictCode] = value
+                codeCount = codeCount + 1
+                return true
+            end
+
+            local result = {}
+            local n = 1
+            local outputlen = 0
+            local last = sub(body, 1, 2)
+            local firstStr = basedictdecompress[last] or dict[last]
+            if not firstStr then
+                current.callback(nil, "could not find last from dict. Invalid input?")
+                current = nil
+                return
+            end
+            result[n] = firstStr
+            outputlen = outputlen + #firstStr
+            n = n + 1
+
+            current.body = body
+
+            current.basedictdecompress = basedictdecompress
+            current.dictBump = dictBump
+            current.dict = dict
+            current.bumpDictionary = bumpDictionary
+
+            current.result = result
+            current.n = n
+            current.outputlen = outputlen
+            current.last = last
+
+            current.index = 3
+        else
+            local body = current.body
+            local index = current.index
+
+            if index <= #body then
+                local basedictdecompress = current.basedictdecompress
+                local dictBump = current.dictBump
+                local dict = current.dict
+                local bumpDictionary = current.bumpDictionary
+
+                local result = current.result
+                local n = current.n
+                local outputlen = current.outputlen
+                local last = current.last
+
+                -- adjust step count to permission level
+                local step_count = math.floor(avatar:getMaxTickCount() / 40)
+                for i = current.index, math.min(current.index + step_count, #body), 2 do
+                    local inputCode = sub(body, i, i + 1)
+                    local lastStr = basedictdecompress[last] or dict[last]
+                    if not lastStr then
+                        current.callback(nil, "could not find last from dict. Invalid input?")
+                        current = nil
+                        return
+                    end
+                    local toAdd = basedictdecompress[inputCode] or dict[inputCode]
+                    if toAdd then
+                        outputlen = outputlen + #toAdd
+                        result[n] = toAdd
+                        n = n + 1
+                        local bumped, bumpErr = bumpDictionary(lastStr .. sub(toAdd, 1, 1))
+                        if not bumped then
+                            current.callback(nil, bumpErr)
+                            current = nil
+                            return
+                        end
+                    else
+                        local tmp = lastStr .. sub(lastStr, 1, 1)
+                        outputlen = outputlen + #tmp
+                        result[n] = tmp
+                        n = n + 1
+                        local bumped, bumpErr = bumpDictionary(tmp)
+                        if not bumped then
+                            current.callback(nil, bumpErr)
+                            current = nil
+                            return
+                        end
+                    end
+                    last = inputCode
+
+                    index = i
+                end
+
+                current.last = last
+                current.index = index + 2
+                current.outputlen = outputlen
+                current.n = n
+            else
+                -- finish
+                current.callback(tconcat(current.result))
+                current = nil
+                return
+            end
+        end
+    end)
+
     return {
         compress = compress,
         decompress = decompress,
@@ -323,6 +458,7 @@ local function createCodec(options)
         _VERSION = VERSION,
         uncompressed = uncompressedControl,
         compressed = compressedControl,
+        queueDecompress = queueDecompress
     }
 end
 

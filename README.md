@@ -9,6 +9,10 @@ Dance with your friends!
  - Sharing animations between players (only one person needs the animation for everyone to join)
  - An action wheel for selecting animations
 
+## Credits
+
+ - [lualzw](https://github.com/Rochet2/lualzw) (slightly modified)
+
 ## Installation
 
 All config is set in `dancedance/config.lua`

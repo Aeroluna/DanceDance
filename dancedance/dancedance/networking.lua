@@ -2,6 +2,8 @@
 local pong = require("../libs/pong")
 ---@type AnimatorApi
 local animator = require("./animator")
+---@type DataAnimationApi
+local data_animation = require("./data_animation")
 ---@type Config
 local config = require("./config")
 
@@ -26,7 +28,7 @@ end
 
 ---@param progress number
 local function progress_text(progress)
-  return math.floor(progress * 100) .. "%"
+  return math.round(progress * 100) .. "%"
 end
 
 -- all the received data
@@ -66,8 +68,8 @@ local offset = {}
 ---@param uuid integer
 ---@param index integer
 ---@param data string[]
----@return DataAnimation
-local function setAnimation(uuid, index, data)
+---@param callback fun(DataAnimation)
+local function setAnimation(uuid, index, data, callback)
   local animations = dance_animations[uuid]
   if not animations then
     animations = {}
@@ -76,19 +78,42 @@ local function setAnimation(uuid, index, data)
 
   if not animations[index] then
     for i, value in ipairs(data) do
-      animations[i] = DataAnimation(value)
+      data_animation.createDataAnimation(value, function(result)
+        animations[i] = result
+        if i == index then
+          callback(result)
+        end
+      end)
     end
   end
-
-  return animations[index]
 end
 
 ---@class LoadingIcon
 ---@field part ModelPart
 ---@field text TextTask
+---@field current number
+---@field progress number
 
 ---@type LoadingIcon
 local loading_icon
+
+---@param progress number
+local function setLoadingIconProgress(progress)
+  if loading_icon then
+    loading_icon.progress = progress
+  end
+end
+
+local function updateLoadingIconText()
+  if loading_icon then
+    if loading_icon.progress < loading_icon.current then
+      loading_icon.current = 0
+    else
+      loading_icon.current = math.lerp(loading_icon.current, loading_icon.progress, 0.1)
+    end
+    loading_icon.text:setText(":loading: " .. progress_text(loading_icon.current))
+  end
+end
 
 local function createLoadingIcon()
   if not loading_icon then
@@ -102,21 +127,18 @@ local function createLoadingIcon()
     loading_icon = {
       part = part,
       text = text,
+      current = 0,
+      progress = 0,
     }
+    events.TICK:register(updateLoadingIconText)
   end
 end
 
 local function destroyLoadingIcon()
   if loading_icon then
+    events.TICK:remove(updateLoadingIconText)
     loading_icon.part:remove()
     loading_icon = nil
-  end
-end
-
----@param text string
-local function setLoadingIconText(text)
-  if loading_icon then
-    loading_icon.text:setText(":loading: " .. text)
   end
 end
 
@@ -234,17 +256,15 @@ pong.subscribe("dancedance_data", function(data_table)
   local ping_data = data_table
   local uuid = ping_data.uuid
   local index = ping_data.index
-  local animation = setAnimation(uuid, index, ping_data.data)
-
-  -- attempt to play animation if animator has already started
-  if animator.getStarted() and uuid == current_uuid and index == current_index then
-    destroyLoadingIcon()
-    animator.play(animation)
-    current_animations = dance_animations[uuid]
-  end
-end, function(progress)
-  setLoadingIconText(progress_text(progress))
-end)
+  setAnimation(uuid, index, ping_data.data, function(animation)
+    -- attempt to play animation if animator has already started
+    if animator.getStarted() and uuid == current_uuid and index == current_index then
+      destroyLoadingIcon()
+      animator.play(animation)
+      current_animations = dance_animations[uuid]
+    end
+  end)
+end, setLoadingIconProgress)
 
 pong.subscribe("dancedance_stop", function()
   current_uuid = nil

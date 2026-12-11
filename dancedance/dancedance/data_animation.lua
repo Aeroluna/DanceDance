@@ -1,5 +1,8 @@
 local lualzw = require("../libs/lualzw")
 
+---@class DataAnimationApi
+local api = {}
+
 ---@param string string
 ---@return string
 local function parseBase64(string)
@@ -18,8 +21,7 @@ end
 ---@field length number
 ---@field speed number
 ---@field sync boolean
----@field original_parent_types {[string]: string}
----@field animators {[string]: {[string]: Animator}}
+---@field keyframes {[string]: {[string]: Keyframe[]}}
 
 ---@class Keyframe
 ---@field time number
@@ -123,66 +125,6 @@ local function bezierFindT(x, p0, p1, p2, p3)
   return t
 end
 
----this interpolates on one channel on one part
----@param keyframes Keyframe[]
----@return Animator
-function Animator(keyframes)
-  ---@class Animator
-  ---@field keyframes Keyframe[]
-  local animator = {
-    keyframes = keyframes,
-  }
-
-  ---@param time number
-  ---@return Vector3?
-  function animator:interpolate(time)
-    local low, high = binarySearch(time, self.keyframes)
-
-    local prev_keyframe = self.keyframes[low]
-    local next_keyframe = self.keyframes[high]
-
-    if not prev_keyframe then
-      return next_keyframe.data
-    end
-    if not next_keyframe then
-      return prev_keyframe.data
-    end
-
-    --print("low: "..low.." | high: "..high)
-    local normal_time = (time - prev_keyframe.time) /
-        (next_keyframe.time - prev_keyframe.time)
-
-    local current_interpolation = prev_keyframe.interpolation;
-    local next_interpolation = next_keyframe.interpolation;
-    if current_interpolation == "step" then
-      return normal_time < 1 and prev_keyframe.data or next_keyframe.data
-    elseif current_interpolation == "linear" and
-        (next_interpolation == "linear" or next_interpolation == "step") then
-      return math.lerp(prev_keyframe.data, next_keyframe.data, normal_time) --[[@as Vector3]]
-    elseif current_interpolation == "catmullrom" or
-        next_interpolation == "catmullrom" then
-      return catmullRom(self.keyframes, low, high, normal_time)
-    elseif current_interpolation == "bezier" or
-        next_interpolation == "bezier" then
-      local p1Time = prev_keyframe.bezier_right_time or vec(0, 0, 0)
-      local p2Time = next_keyframe.bezier_left_time or vec(0, 0, 0)
-      local p0 = prev_keyframe.data
-      local p3 = next_keyframe.data
-      local p1 = (prev_keyframe.bezier_right_value or vec(0, 0, 0)) + p0
-      local p2 = (next_keyframe.bezier_left_value or vec(0, 0, 0)) + p3
-      return vec(
-        bezier(bezierFindT(normal_time, 0, p1Time.x, 1 + p2Time.x, 1), p0.x, p1.x, p2.x, p3.x),
-        bezier(bezierFindT(normal_time, 0, p1Time.y, 1 + p2Time.y, 1), p0.y, p1.y, p2.y, p3.y),
-        bezier(bezierFindT(normal_time, 0, p1Time.z, 1 + p2Time.z, 1), p0.z, p1.z, p2.z, p3.z)
-      )
-    else
-      return nil
-    end
-  end
-
-  return animator
-end
-
 ---@class SerializedAnimation
 ---@field loop string
 ---@field override boolean
@@ -206,13 +148,11 @@ end
 ---@field y number
 ---@field z number
 
----@param raw string Base64 encoded Deflate compressed JSON
+---@param json string
 ---@return DataAnimation
-function DataAnimation(raw)
-  local result = parseBase64(raw)
-  result = lualzw.decompress(result)
+local function dataAnimation(json)
   ---@type SerializedAnimation
-  local serialized_animation = parseJson(result)
+  local serialized_animation = parseJson(json)
 
   ---@type DataAnimation
   local data_animation = {
@@ -222,13 +162,13 @@ function DataAnimation(raw)
     speed = serialized_animation.speed,
     sync = serialized_animation.sync,
     original_parent_types = {},
-    animators = {},
+    keyframes = {},
   }
 
   ---keyframe deserialization
   for part_name, channels in pairs(serialized_animation.keyframes) do
-    ---@type {[string]: Animator}
-    local channel_to_animator = {}
+    ---@type {[string]: Keyframe[]}
+    local channel_to_keyframes = {}
     for channel_name, keyframe_data in pairs(channels) do
       ---@type Keyframe[]
       local deserialized_keyframes = {}
@@ -251,11 +191,76 @@ function DataAnimation(raw)
         deserialized_keyframes[i] = keyframe
       end
 
-      channel_to_animator[channel_name] = Animator(deserialized_keyframes)
+      channel_to_keyframes[channel_name] = deserialized_keyframes
     end
 
-    data_animation.animators[part_name] = channel_to_animator
+    data_animation.keyframes[part_name] = channel_to_keyframes
   end
 
   return data_animation
 end
+
+---@param raw string Base64 encoded Deflate compressed JSON
+---@param callback fun(DataAnimation)
+function api.createDataAnimation(raw, callback)
+  local compressed = parseBase64(raw)
+  if not compressed then
+    callback(nil)
+    return
+  end
+
+  lualzw.queueDecompress(compressed, function(result)
+    callback(dataAnimation(result))
+  end)
+end
+
+---this interpolates on one channel on one part
+---@param keyframes Keyframe[]
+---@param time number
+---@return Vector3?
+function api.interpolate(keyframes, time)
+  local low, high = binarySearch(time, keyframes)
+
+  local prev_keyframe = keyframes[low]
+  local next_keyframe = keyframes[high]
+
+  if not prev_keyframe then
+    return next_keyframe.data
+  end
+  if not next_keyframe then
+    return prev_keyframe.data
+  end
+
+  --print("low: "..low.." | high: "..high)
+  local normal_time = (time - prev_keyframe.time) /
+      (next_keyframe.time - prev_keyframe.time)
+
+  local current_interpolation = prev_keyframe.interpolation;
+  local next_interpolation = next_keyframe.interpolation;
+  if current_interpolation == "step" then
+    return normal_time < 1 and prev_keyframe.data or next_keyframe.data
+  elseif current_interpolation == "linear" and
+      (next_interpolation == "linear" or next_interpolation == "step") then
+    return math.lerp(prev_keyframe.data, next_keyframe.data, normal_time) --[[@as Vector3]]
+  elseif current_interpolation == "catmullrom" or
+      next_interpolation == "catmullrom" then
+    return catmullRom(keyframes, low, high, normal_time)
+  elseif current_interpolation == "bezier" or
+      next_interpolation == "bezier" then
+    local p1Time = prev_keyframe.bezier_right_time or vec(0, 0, 0)
+    local p2Time = next_keyframe.bezier_left_time or vec(0, 0, 0)
+    local p0 = prev_keyframe.data
+    local p3 = next_keyframe.data
+    local p1 = (prev_keyframe.bezier_right_value or vec(0, 0, 0)) + p0
+    local p2 = (next_keyframe.bezier_left_value or vec(0, 0, 0)) + p3
+    return vec(
+      bezier(bezierFindT(normal_time, 0, p1Time.x, 1 + p2Time.x, 1), p0.x, p1.x, p2.x, p3.x),
+      bezier(bezierFindT(normal_time, 0, p1Time.y, 1 + p2Time.y, 1), p0.y, p1.y, p2.y, p3.y),
+      bezier(bezierFindT(normal_time, 0, p1Time.z, 1 + p2Time.z, 1), p0.z, p1.z, p2.z, p3.z)
+    )
+  else
+    return nil
+  end
+end
+
+return api
