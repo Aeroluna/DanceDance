@@ -1,3 +1,52 @@
+--[[
+=== PONG ===
+What is a pong? It's another example of my terrible ability to name my projects.
+Pong is yet another ping library that specializes in handling large amounts of data while staying under the ping cap
+
+Each interval will attempt to send pings/data until it reachs the budget cap for that interval.
+
+Additionally there is failover if the ping returns an error. This feature uses SillyPlugin to detect failed pings or simply listens for the toast sound (please Figura implement the PING_FAILED event).
+
+To use Pong, first you must subscribe using `api.subscribe`. This must be called on the host and clients.
+```
+pong.subscribe("myCoolScript", function(data_table)
+  printTable(data_table)
+end)
+```
+
+Then you can send data by using `api.invoke`. All pings will enter a queue. The position in the queue can also be set (Defaults to end of queue if nil). This function can only be called on host.
+```
+pong.invokeTable("myCoolScript", { message = "Hello, World!" }, nil) -- table will be chunked if its too large
+pong.invoke("myCoolScript", 1) -- sends no other data. also jumps the queue thanks to the second arg
+```
+
+Both `api.subscribe` and `api.invoke` take an optional final parameter for a `fun(number)` that is called whenever progress is updated from 0 - 1.
+```
+pong.subscribe("myCoolScript", handler, function(progress)
+  -- invokes on client and host whenever anything is being invoked on "myCoolScript" channel
+  print((math.floor(progress * 100) / 100) .. "%")
+end)
+```
+```
+pong.invoke("myCoolScript", nil, function(progress)
+  -- invokes on host for exclusively this ping
+  host:actionbar((math.floor(progress * 100) / 100) .. "%")
+end)
+```
+]]
+
+local cfg = {
+  -- ideally it would be 1024 bytes or 32 pings per 20 ticks, but despite the docs saying this is possible, that hits the "ping too large warning" consistently
+
+  -- how many ticks per reset
+  ping_reset_interval = 30,
+
+  -- max pings per reset interval
+  ping_cap = 24,
+  -- max bytes sent per reset interval
+  ping_byte_cap = 768
+}
+
 ---@class PongApi
 local api = {}
 
@@ -92,16 +141,6 @@ if not host:isHost() then return api end
 ---@type QueuedPing[]
 local queue = {}
 
--- ideally it would be 1024 bytes or 32 pings per 20 ticks, but despite the docs saying this is possible, that hits the ping too large warning consistently
-
--- how many ticks per reset
-local ping_reset_interval = 30
-
--- max pings per reset interval
-local ping_cap = 24
--- max bytes sent per reset interval
-local ping_byte_cap = 768
-
 local ping_count = 0
 local ping_byte_count = 0
 
@@ -128,8 +167,10 @@ local function integerByteCount(value)
 end
 
 local function sendPing()
-  if #queue > 0 and ping_count < ping_cap and ping_byte_count < ping_byte_cap then
-    local send = queue[1]
+  for _, send in ipairs(queue) do
+    if ping_count >= cfg.ping_cap or ping_byte_count >= cfg.ping_byte_cap then
+      return
+    end
 
     if send.data then
       local total_data_size = #send.data
@@ -143,7 +184,7 @@ local function sendPing()
       end
 
       local remaining_count = total_data_size - send.index + 1
-      local remaining_budget = ping_byte_cap - ping_byte_count - expected_size
+      local remaining_budget = cfg.ping_byte_cap - ping_byte_count - expected_size
 
       local byte_count = math.min(remaining_count, remaining_budget)
       if byte_count < 1 then
@@ -173,7 +214,7 @@ local function sendPing()
       end
     else
       -- dataless ping should take 2 byte
-      if ping_byte_count + 2 <= ping_byte_cap then
+      if ping_byte_count + 2 <= cfg.ping_byte_cap then
         last_sent_ping = send
         pings.send(send.id)
         ping_byte_count = ping_byte_count + 2
@@ -210,7 +251,7 @@ local tick = 0
 
 events.TICK:register(function()
   tick = tick + 1
-  if tick > 0 and tick % ping_reset_interval == 0 then
+  if tick > 0 and tick % cfg.ping_reset_interval == 0 then
     ping_count = 0
     ping_byte_count = 0
   end
@@ -221,8 +262,8 @@ end)
 local function resetLastPing()
   if last_sent_ping then
     last_sent_ping.index = nil
-    ping_count = ping_cap
-    tick = -ping_reset_interval
+    ping_count = cfg.ping_cap
+    tick = -cfg.ping_reset_interval
 
     for i, value in ipairs(queue) do
       if value == last_sent_ping then
