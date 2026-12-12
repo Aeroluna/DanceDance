@@ -356,6 +356,8 @@ function api.readLocalData()
   return dance_data
 end
 
+local last_data_ping
+
 ---@param name string
 ---@param role integer? index of role we want to use
 ---@param callback function host-only callback when animation finishes
@@ -406,7 +408,8 @@ function api.playAnim(name, role, callback)
     index = index,
     data = dances,
   }
-  pong.invokeTable("dancedance_data", out, nil, function(progress)
+  if last_data_ping then last_data_ping.cancelled = true end
+  last_data_ping = pong.invokeTable("dancedance_data", out, nil, function(progress)
     host:actionbar(toJson({
       color = "#1ecafd",
       text = data.name .. ": " .. progress_text(progress),

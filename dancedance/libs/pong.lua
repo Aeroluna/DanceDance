@@ -44,7 +44,7 @@ local cfg = {
   -- max pings per reset interval
   ping_cap = 24,
   -- max bytes sent per reset interval
-  ping_byte_cap = 768
+  ping_byte_cap = 768,
 }
 
 ---@class PongApi
@@ -134,12 +134,17 @@ if not host:isHost() then return api end
 
 ---@class QueuedPing
 ---@field id integer
+---@field finished boolean
+---@field cancelled boolean
 ---@field data string?
 ---@field index integer?
 ---@field progress_handler fun(number)?
 
 ---@type QueuedPing[]
 local queue = {}
+
+---@type {[string]: QueuedPing}
+local current = {}
 
 local ping_count = 0
 local ping_byte_count = 0
@@ -172,6 +177,16 @@ local function sendPing()
       return
     end
 
+    -- another ping is in-progress and must finish or be cancelled before another ping can enter that channel
+    if current[send.id] and current[send.id] ~= send then
+      return
+    end
+
+    if send.cancelled then
+        table.remove(queue, 1)
+        current[send.id] = nil
+    end
+
     if send.data then
       local total_data_size = #send.data
       -- fill up the ping to our current budget
@@ -202,6 +217,7 @@ local function sendPing()
       if new_ping then
         -- send the expected size with the first ping
         pings.sendTable(send.id, chunk, progress, total_data_size)
+        current[send.id] = send
       else
         pings.sendTable(send.id, chunk, progress)
       end
@@ -210,7 +226,9 @@ local function sendPing()
       ping_count = ping_count + 1
 
       if send.index >= #send.data then
+        send.finished = true
         table.remove(queue, 1)
+        current[send.id] = nil
       end
     else
       -- dataless ping should take 2 byte
@@ -219,6 +237,7 @@ local function sendPing()
         pings.send(send.id)
         ping_byte_count = ping_byte_count + 2
         ping_count = ping_count + 1
+        send.finished = true
         table.remove(queue, 1)
       end
     end
@@ -230,21 +249,31 @@ end
 ---@param pos integer?
 ---@param progress_handler fun(number)?
 function api.invokeTable(id, data_table, pos, progress_handler)
-  table.insert(queue, pos or #queue + 1, {
+  ---@type QueuedPing
+  local ping = {
     id = ids[id],
+    finished = false,
+    cancelled = false,
     data = toJson(data_table),
     progress_handler = progress_handler,
-  })
+  }
+  table.insert(queue, pos or #queue + 1, ping)
   sendPing()
+  return ping;
 end
 
 ---@param id string
 ---@param pos integer?
 function api.invoke(id, pos)
-  table.insert(queue, pos or #queue + 1, {
+  ---@type QueuedPing
+  local ping = {
     id = ids[id],
-  })
+    finished = false,
+    cancelled = false,
+  }
+  table.insert(queue, pos or #queue + 1, ping)
   sendPing()
+  return ping
 end
 
 local tick = 0
