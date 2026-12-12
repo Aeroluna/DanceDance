@@ -1,8 +1,3 @@
---[[
-=== DanceDance v1.0 ===
-Github: https://github.com/Aeroluna/DanceDance
-]]
-
 ---@class Config
 ---@field root ModelPart
 ---@field parts {[string]: ModelPart}

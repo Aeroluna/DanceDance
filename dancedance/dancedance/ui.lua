@@ -1,3 +1,8 @@
+--[[
+=== DanceDance v0.0.1 ===
+Github: https://github.com/Aeroluna/DanceDance
+]]
+
 if not host:isHost() then return {} end
 
 ---@type AnimatorApi

@@ -276,11 +276,13 @@ end)
 
 -- this ping is used for local joining remote
 pong.subscribe("dancedance_join", function(data_table)
-  local target_vars = world.avatarVars()[data_table.uuid].dancedance
-  if target_vars and target_vars.join then
+  local target_vars = world.avatarVars()[data_table.uuid]
+  if not target_vars then return end
+  local dance_vars = target_vars.dancedance
+  if dance_vars and dance_vars.join then
     vars.target = data_table.uuid
     ---@type boolean, State
-    local ok, res = pcall(target_vars.join, avatar:getUUID(), data_table.time)
+    local ok, res = pcall(dance_vars.join, avatar:getUUID(), data_table.time)
     vars.target = nil
     if ok and res and res.uuid and res.start_time and res.type and res.animations and res.index then
       current_uuid = res.uuid
