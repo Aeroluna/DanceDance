@@ -116,6 +116,7 @@ local function updateLoadingIconText()
 end
 
 local function createLoadingIcon()
+  if config.silent_progress then return end
   if not loading_icon then
     local part = models:newPart("", "Head"):setPos(vec(0, player:getBoundingBox().y * 16 + 20, 0))
     local text = part:newPart("", "Camera")
