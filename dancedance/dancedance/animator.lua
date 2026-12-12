@@ -64,6 +64,7 @@ end
 ---@param pos Vector3
 ---@param rot Vector3
 local function sillySetTransform(pos, rot)
+  if world.getBlockState(pos):isFullCube() then return end
   ---@diagnostic disable-next-line: undefined-global
   local silly = silly
   local _x, _, _z = player:getPos():unpack()
@@ -72,6 +73,12 @@ local function sillySetTransform(pos, rot)
   silly:setPos(pos.x, pos.y, pos.z, true)
   silly:setPos(pos.x, pos.y, pos.z)
   silly.setRot(rot.x, rot.y)
+end
+
+local function dimModel()
+  local block_pos = (config.root:getPos() / 16):add(0, player:getBoundingBox().y / 2, 0)
+  local opacity = math.clamp(((block_pos - client.getCameraPos()):length()) - 0.25, 0.05, 1)
+  config.root:setOpacity(opacity)
 end
 
 ---@class PartPosition
@@ -144,8 +151,18 @@ local function overrideParts(anim, state)
       end
     end
   end
+
+  if not state then
+    for _, value in pairs(part_positions) do
+      value.pos = nil
+      value.rot = nil
+      value.last_pos = nil
+      value.last_rot = nil
+    end
+  end
 end
 
+-- positions are updated in `updateValues`, this unfortunately alway runs a tick behind but ensures it wont be choppy
 ---@param delta number
 local function render(delta)
   for key, value in pairs(config.parts) do
@@ -181,12 +198,12 @@ end
 ---@param posOffset Vector3?
 ---@param rotOffset Vector3?
 function api.track(matrix, posOffset, rotOffset)
-  config.root:setParentType("World")
   ---@type ModelPart
   local root = config.root
+  root:setParentType("World")
   local rotMat = extractRotation(matrix)
   local rot = mat2eulerZYX(rotMat)
-  local pos = matrix:apply() * 16
+  local pos = (matrix:apply() * 16):add(0, 0.1, 0)
   if posOffset then
     pos = pos + rotMat:apply(posOffset)
   end
@@ -195,7 +212,13 @@ function api.track(matrix, posOffset, rotOffset)
   end
   root:setPos(pos)
   root:setRot(rot)
-  pcall(sillySetTransform, pos / 16, rot)
+  local block_pos = pos / 16
+  -- fixes a weird lighting bug, dont ask me why or how
+  root:setLight(world.getBlockLightLevel(block_pos), world.getSkyLightLevel(block_pos))
+  if host:isHost() then
+    events.RENDER:register(dimModel)
+    pcall(sillySetTransform, block_pos, rot)
+  end
 end
 
 -- start should always be called before this
@@ -238,6 +261,11 @@ function api.stop()
   root:setPos(nil)
   root:setRot(nil)
   root:setParentType("None")
+  root:setLight(nil)
+  if host:isHost() then
+    root:setOpacity(1)
+    events.RENDER:remove(dimModel)
+  end
 end
 
 ---@return boolean
