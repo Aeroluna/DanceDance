@@ -1,4 +1,4 @@
----@class Config
+---@class DanceDance.Config
 ---@field root ModelPart
 ---@field parts {[string]: ModelPart}
 ---@field directory string
@@ -8,7 +8,7 @@
 local anim_root = models.model.dancedance_root
 local root = anim_root.root
 
----@type Config
+---@type DanceDance.Config
 local config = {
   -- the rootiest of roots. this is the part that gets moved/locked for duet animations
   ---@type ModelPart

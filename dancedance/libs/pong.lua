@@ -47,25 +47,25 @@ local cfg = {
   ping_byte_cap = 768,
 }
 
----@class PongApi
+---@class Pong
 local api = {}
 
 ---@type integer[]
 local ids = {}
 
----@class Callback
+---@class Pong.Callback
 ---@field handler fun()|fun(table)
 ---@field progress_handler fun(number)?
 
----@type Callback[]
+---@type Pong.Callback[]
 local callbacks = {}
 
----@class ReceivedData
+---@class Pong.ReceivedData
 ---@field expected_size integer
 ---@field found_size integer
 ---@field data string[]
 
----@type ReceivedData[]
+---@type Pong.ReceivedData[]
 local received = {}
 
 local id_index = 0
@@ -132,7 +132,7 @@ end
 
 if not host:isHost() then return api end
 
----@class QueuedPing
+---@class Pong.QueuedPing
 ---@field id integer
 ---@field finished boolean
 ---@field cancelled boolean
@@ -140,10 +140,10 @@ if not host:isHost() then return api end
 ---@field index integer?
 ---@field progress_handler fun(number)?
 
----@type QueuedPing[]
+---@type Pong.QueuedPing[]
 local queue = {}
 
----@type {[string]: QueuedPing}
+---@type {[string]: Pong.QueuedPing}
 local current = {}
 
 local ping_count = 0
@@ -249,7 +249,7 @@ end
 ---@param pos integer?
 ---@param progress_handler fun(number)?
 function api.invokeTable(id, data_table, pos, progress_handler)
-  ---@type QueuedPing
+  ---@type Pong.QueuedPing
   local ping = {
     id = ids[id],
     finished = false,
@@ -265,7 +265,7 @@ end
 ---@param id string
 ---@param pos integer?
 function api.invoke(id, pos)
-  ---@type QueuedPing
+  ---@type Pong.QueuedPing
   local ping = {
     id = ids[id],
     finished = false,

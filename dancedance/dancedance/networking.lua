@@ -1,10 +1,10 @@
----@type PongApi
+---@type Pong
 local pong = require("../libs/pong")
----@type AnimatorApi
+---@type DanceDance.AnimatorApi
 local animator = require("./animator")
----@type DataAnimationApi
+---@type DanceDance.DataAnimationApi
 local data_animation = require("./data_animation")
----@type Config
+---@type DanceDance.Config
 local config = require("./config")
 
 ---@param max any
@@ -35,7 +35,7 @@ end
 -- for hosts this is loaded from data
 -- for clients this is received from pings
 -- dances loaded from remote are not saved
----@type {[integer]: DataAnimation[]}
+---@type {[integer]: DanceDance.DataAnimation[]}
 local dance_animations = {}
 
 -- used to verify what data to play
@@ -47,7 +47,7 @@ local current_start_time
 local current_type
 local current_animations
 
----@class Role
+---@class DanceDance.Role
 ---@field name string
 ---@field intros integer[]
 ---@field animations integer[]
@@ -55,14 +55,14 @@ local current_animations
 ---@type number?
 local current_role_index
 
----@type Role[]?
+---@type DanceDance.Role[]?
 local current_roles
 
----@class Offset
+---@class DanceDance.Offset
 ---@field position Vector3?
 ---@field rotation Vector3?
 
----@type Offset
+---@type DanceDance.Offset
 local offset = {}
 
 ---@param uuid integer
@@ -88,13 +88,13 @@ local function setAnimation(uuid, index, data, callback)
   end
 end
 
----@class LoadingIcon
+---@class DanceDance.LoadingIcon
 ---@field part ModelPart
 ---@field text TextTask
 ---@field current number
 ---@field progress number
 
----@type LoadingIcon
+---@type DanceDance.LoadingIcon
 local loading_icon
 
 ---@param progress number
@@ -143,24 +143,24 @@ local function destroyLoadingIcon()
   end
 end
 
----@class DanceDanceExternalVars
+---@class DanceDance.ExternalVars
 ---@field target string?
 local vars = {}
 
----@class State
+---@class DanceDance.State
 ---@field uuid integer
 ---@field start_time number
 ---@field type string
----@field animations DataAnimation[]
+---@field animations DanceDance.DataAnimation[]
 ---@field index integer
 ---@field local_role integer?
----@field roles Role[]?
+---@field roles DanceDance.Role[]?
 ---@field matrix Matrix4?
----@field offset Offset
+---@field offset DanceDance.Offset
 
 ---@param uuid string caller uuid
 ---@param time number time when ping was sent
----@return State?
+---@return DanceDance.State?
 function vars.join(uuid, time)
   if world.avatarVars()[uuid].dancedance.target ~= avatar:getUUID() then return end
   if not animator.getPlaying() then return end
@@ -207,17 +207,17 @@ avatar:store("dancedance", vars)
 
 -- these three pings are used for animating the local character
 
----@class PingStart
+---@class DanceDance.PingStart
 ---@field uuid integer
 ---@field index integer
 ---@field start_time integer
 ---@field type string
 ---@field local_role integer?
----@field roles Role[]?
----@field offset Offset?
+---@field roles DanceDance.Role[]?
+---@field offset DanceDance.Offset?
 
 pong.subscribe("dancedance_start", function(data_table)
-  ---@type PingStart
+  ---@type DanceDance.PingStart
   local ping_start = data_table
   local index = ping_start.index
   local start_time = ping_start.start_time
@@ -246,14 +246,14 @@ pong.subscribe("dancedance_start", function(data_table)
   end
 end) -- this ping could be large enough to require chunking
 
----@class PingData
+---@class DanceDance.PingData
 ---@field uuid integer
 ---@field index integer
 ---@field data string[]
 
 pong.subscribe("dancedance_data", function(data_table)
   -- save animation to cache
-  ---@type PingData
+  ---@type DanceDance.PingData
   local ping_data = data_table
   local uuid = ping_data.uuid
   local index = ping_data.index
@@ -281,7 +281,7 @@ pong.subscribe("dancedance_join", function(data_table)
   local dance_vars = target_vars.dancedance
   if dance_vars and dance_vars.join then
     vars.target = data_table.uuid
-    ---@type boolean, State
+    ---@type boolean, DanceDance.State
     local ok, res = pcall(dance_vars.join, avatar:getUUID(), data_table.time)
     vars.target = nil
     if ok and res and res.uuid and res.start_time and res.type and res.animations and res.index then
@@ -300,24 +300,24 @@ pong.subscribe("dancedance_join", function(data_table)
   end
 end)
 
----@class NetworkingApi
+---@class DanceDance.NetworkingApi
 local api = {}
 
 if not host:isHost() then return api end
 
----@class DanceData
+---@class DanceDance.DanceData
 ---@field uuid integer
 ---@field name string
 ---@field type string
----@field roles Role[]?
----@field offset Offset?
+---@field roles DanceDance.Role[]?
+---@field offset DanceDance.Offset?
 ---@field animations string[]
 
----@type {[string]: DanceData}
+---@type {[string]: DanceDance.DanceData}
 local dance_data
 
 -- reads data from local data folder
----@return {[string]: DanceData}
+---@return {[string]: DanceDance.DanceData}
 function api.readLocalData()
   if dance_data then
     return dance_data

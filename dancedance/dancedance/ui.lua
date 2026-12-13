@@ -1,13 +1,8 @@
---[[
-=== DanceDance v0.0.1 ===
-Github: https://github.com/Aeroluna/DanceDance
-]]
-
 if not host:isHost() then return {} end
 
----@type AnimatorApi
+---@type DanceDance.AnimatorApi
 local animator = require("./animator")
----@type NetworkingApi
+---@type DanceDance.NetworkingApi
 local networking = require("./networking")
 
 local last_action
@@ -32,11 +27,11 @@ end
 
 local selected = {}
 
----@class UI
+---@class DanceDance.UIApi
 local api = {}
 
 function api.createAction()
-  ---@type {[string]: DanceData}
+  ---@type {[string]: DanceDance.DanceData}
   local dances = networking.readLocalData()
 
   local page = action_wheel:newPage()

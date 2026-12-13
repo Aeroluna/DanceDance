@@ -1,6 +1,6 @@
 local lualzw = require("../libs/lualzw")
 
----@class DataAnimationApi
+---@class DanceDance.DataAnimationApi
 local api = {}
 
 ---@param string string
@@ -15,15 +15,15 @@ local function parseBase64(string)
   return out
 end
 
----@class DataAnimation
+---@class DanceDance.DataAnimation
 ---@field loop string
 ---@field override boolean
 ---@field length number
 ---@field speed number
 ---@field sync boolean
----@field keyframes {[string]: {[string]: Keyframe[]}}
+---@field keyframes {[string]: {[string]: DanceDance.Keyframe[]}}
 
----@class Keyframe
+---@class DanceDance.Keyframe
 ---@field time number
 ---@field interpolation string
 ---@field data Vector3
@@ -34,7 +34,7 @@ end
 
 ---all these years later and nyri0 is still saving my ass
 ---@param time number
----@param list Keyframe[]
+---@param list DanceDance.Keyframe[]
 ---@return integer prev_index, integer next_index
 local function binarySearch(time, list)
   local l = 1;
@@ -55,7 +55,7 @@ local function binarySearch(time, list)
 end
 
 -- copied from figura
----@param points Keyframe[]
+---@param points DanceDance.Keyframe[]
 ---@param a integer
 ---@param b integer
 ---@param delta number
@@ -125,36 +125,36 @@ local function bezierFindT(x, p0, p1, p2, p3)
   return t
 end
 
----@class SerializedAnimation
+---@class DanceDance.SerializedAnimation
 ---@field loop string
 ---@field override boolean
 ---@field length number,
 ---@field speed number,
 ---@field sync boolean,
 ---@field parts string[],
----@field keyframes {[string]: {[string]: SerializedKeyframe[]}},
+---@field keyframes {[string]: {[string]: DanceDance.SerializedKeyframe[]}},
 
----@class SerializedKeyframe
+---@class DanceDance.SerializedKeyframe
 ---@field time number
 ---@field interpolation string
----@field data SerializedPoint
+---@field data DanceDance.SerializedPoint
 ---@field bezier_left_time number[]?
 ---@field bezier_left_value number[]?
 ---@field bezier_right_time number[]?
 ---@field bezier_right_value number[]?
 
----@class SerializedPoint
+---@class DanceDance.SerializedPoint
 ---@field x number
 ---@field y number
 ---@field z number
 
 ---@param json string
----@return DataAnimation
+---@return DanceDance.DataAnimation
 local function dataAnimation(json)
-  ---@type SerializedAnimation
+  ---@type DanceDance.SerializedAnimation
   local serialized_animation = parseJson(json)
 
-  ---@type DataAnimation
+  ---@type DanceDance.DataAnimation
   local data_animation = {
     loop = serialized_animation.loop,
     override = serialized_animation.override,
@@ -167,10 +167,10 @@ local function dataAnimation(json)
 
   ---keyframe deserialization
   for part_name, channels in pairs(serialized_animation.keyframes) do
-    ---@type {[string]: Keyframe[]}
+    ---@type {[string]: DanceDance.Keyframe[]}
     local channel_to_keyframes = {}
     for channel_name, keyframe_data in pairs(channels) do
-      ---@type Keyframe[]
+      ---@type DanceDance.Keyframe[]
       local deserialized_keyframes = {}
       for i, value in ipairs(keyframe_data) do
         local data = value.data
@@ -215,7 +215,7 @@ function api.createDataAnimation(raw, callback)
 end
 
 ---this interpolates on one channel on one part
----@param keyframes Keyframe[]
+---@param keyframes DanceDance.Keyframe[]
 ---@param time number
 ---@return Vector3?
 function api.interpolate(keyframes, time)

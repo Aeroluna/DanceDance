@@ -1,16 +1,16 @@
 -- kinda copied from animation mirror by Tameno
 if not host:isHost() then return end
 
----@type NetworkingApi
+---@type DanceDance.NetworkingApi
 local networking = require("./networking")
----@type AnimatorApi
+---@type DanceDance.AnimatorApi
 local animator = require("./animator")
----@type Config
+---@type DanceDance.Config
 local config = require("./config")
 
 local players = world.getPlayers()
 
----@type {[string]: JoinText}
+---@type {[string]: DanceDance.JoinText}
 local texts = {}
 
 local next_player
@@ -49,7 +49,7 @@ end)
 
 -- creates a part with text in world space that tracks on to eligible players
 ---@param entity Entity
----@return JoinText
+---@return DanceDance.JoinText
 function JoinText(entity)
   local part = models:newPart("", "World")
   part:newPart("", "Camera")
@@ -66,7 +66,7 @@ function JoinText(entity)
 
   events.WORLD_RENDER:register(render)
 
-  ---@class JoinText
+  ---@class DanceDance.JoinText
   local join_text = {}
 
   function join_text:dispose()

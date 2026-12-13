@@ -78,30 +78,30 @@ if not host:isHost() then return end
 local lualzw = require("../libs/lualzw")
 local config = require("./config")
 
----@class Manifest
+---@class DanceDance.Manifest
 ---@field name string
 ---@field type string?
----@field roles ManifestRole[]?
----@field offset ManifestOffset?
----@field animations ManifestAnimation[]
+---@field roles DanceDance.ManifestRole[]?
+---@field offset DanceDance.ManifestOffset?
+---@field animations DanceDance.ManifestAnimation[]
 
----@class ManifestAnimation
+---@class DanceDance.ManifestAnimation
 ---@field path string
 ---@field speed number
 ---@field sync boolean
 ---@field parts {[string]: string}
 
----@class ManifestRole
+---@class DanceDance.ManifestRole
 ---@field name string
 ---@field intros integer[]
 ---@field animations integer[]
 
----@class ManifestOffset
+---@class DanceDance.ManifestOffset
 ---@field position number[]
 ---@field rotation number[]
 
 ---@param path string
----@return Manifest[]
+---@return DanceDance.Manifest[]
 local function getManifest(path)
   local encode_file = path
   local read_buffer = data:createBuffer()
@@ -120,34 +120,34 @@ local function getManifest(path)
   return parseJson(input)
 end
 
----@class BBModelAnimation
+---@class DanceDance.BBModelAnimation
 ---@field name string
 ---@field loop string
 ---@field override boolean
 ---@field length number
----@field animators {[string]: BBModelAnimator}
+---@field animators {[string]: DanceDance.BBModelAnimator}
 
----@class BBModelAnimator
+---@class DanceDance.BBModelAnimator
 ---@field name string
----@field keyframes BBModelKeyframe[]
+---@field keyframes DanceDance.BBModelKeyframe[]
 
----@class BBModelKeyframe
+---@class DanceDance.BBModelKeyframe
 ---@field channel string
 ---@field time number
----@field data_points BBModelDataPoint[]
+---@field data_points DanceDance.BBModelDataPoint[]
 ---@field interpolation string
 ---@field bezier_left_time number[]
 ---@field bezier_left_value number[]
 ---@field bezier_right_time number[]
 ---@field bezier_right_value number[]
 
----@class BBModelDataPoint
+---@class DanceDance.BBModelDataPoint
 ---@field x number
 ---@field y number
 ---@field z number
 
 ---@param path string
----@return BBModelAnimation[]
+---@return DanceDance.BBModelAnimation[]
 local function getModel(path)
   local read_buffer = data:createBuffer()
   local read_success, read_stream = pcall(file.openReadStream, file, path)
@@ -177,7 +177,7 @@ local function toBase64(string)
   return out
 end
 
----@class EncoderApi
+---@class DanceDance.EncoderApi
 local api = {}
 
 function api.encode()
@@ -195,7 +195,7 @@ function api.encode()
       local json = getModel(encode_dir .. "\\" .. name .. ".bbmodel")
 
       --index by name to prevent multiple enumeration
-      ---@type {[string]: BBModelAnimation}
+      ---@type {[string]: DanceDance.BBModelAnimation}
       local animations = {}
       for _, anim in pairs(json) do
         animations[anim.name] = anim

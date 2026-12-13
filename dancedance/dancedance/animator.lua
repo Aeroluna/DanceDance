@@ -1,15 +1,15 @@
----@type DataAnimationApi
+---@type DanceDance.DataAnimationApi
 local data_animation = require("./data_animation")
----@type Config
+---@type DanceDance.Config
 local config = require("./config")
 
----@class AnimatorApi
+---@class DanceDance.AnimatorApi
 local api = {}
 
 local playing = false
 local started = false
 
----@type DataAnimation
+---@type DanceDance.DataAnimation
 local playing_animation
 
 ---@type function
@@ -81,19 +81,19 @@ local function dimModel()
   config.root:setOpacity(opacity)
 end
 
----@class PartPosition
+---@class DanceDance.PartPosition
 ---@field last_pos Vector3?
 ---@field pos Vector3?
 ---@field last_rot Vector3?
 ---@field rot Vector3?
 
----@type {[string]: PartPosition}
+---@type {[string]: DanceDance.PartPosition}
 local part_positions = {}
 for key, _ in pairs(config.parts) do
   part_positions[key] = {}
 end
 
----@param anim DataAnimation
+---@param anim DanceDance.DataAnimation
 ---@param time number
 ---@return boolean success
 local function animate(anim, time)
@@ -126,7 +126,7 @@ end
 
 local original_parent_types = {}
 
----@param anim DataAnimation
+---@param anim DanceDance.DataAnimation
 ---@param state boolean
 local function overrideParts(anim, state)
   for part_name, _ in pairs(anim.keyframes) do
@@ -222,7 +222,7 @@ function api.track(matrix, posOffset, rotOffset)
 end
 
 -- start should always be called before this
----@param animation DataAnimation
+---@param animation DanceDance.DataAnimation
 function api.play(animation)
   if not playing then
     playing = true
