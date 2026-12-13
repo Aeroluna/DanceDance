@@ -7,7 +7,7 @@ Dance with your friends!
  - Syncing animations with your friends
  - Playing animations from data (infinite animations!)
  - Sharing animations between players (only one person needs the animation for everyone to join)
- - An action wheel for selecting animations
+ - An action wheel for selecting animations (Auria Wheel version also available)
 
 ## Credits
 
