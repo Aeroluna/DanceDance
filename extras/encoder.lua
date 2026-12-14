@@ -6,7 +6,7 @@ Example usage:
 ```
   local encode_key = keybinds:newKeybind("Encode", "key.keyboard.keypad.1")
   encode_key:setOnPress(function()
-    encoder:encode()
+    encoder.encode()
   end)
 ```
 

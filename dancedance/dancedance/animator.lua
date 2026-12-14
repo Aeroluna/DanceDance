@@ -144,11 +144,11 @@ local function overrideParts(anim, state)
         if anim.override then
           model_part:setParentType(original_parent_types[part_name]);
         end
-
-        --even if we dont override parenttypes, we still need to reset the animation on the part
-        model_part:setRot(nil)
-        model_part:setPos(nil)
       end
+
+      --even if we dont override parenttypes, we still need to reset the animation on the part
+      model_part:setRot(nil)
+      model_part:setPos(nil)
     end
   end
 
